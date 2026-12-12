@@ -135,6 +135,10 @@ button.item:hover{border-color:var(--accent)}
 #bubble{position:fixed;z-index:7;max-width:min(300px,78vw);background:#fff;border:3px solid var(--ink);border-radius:18px;padding:8px 12px;font-size:15px;font-weight:600;line-height:1.45;transform:translate(-50%,-100%);pointer-events:none;display:none;box-shadow:0 4px 0 rgba(0,0,0,.15)}
 #bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:var(--ink);border-bottom:0}
 #bubble.on{display:block;animation:pop .25s}
+#bubble.cap{left:calc(var(--sl) + 10px)!important;right:calc(var(--sr) + 10px);top:auto!important;bottom:calc(var(--sb) + 238px);transform:none;max-width:none;font-size:14px;font-weight:500;padding:7px 12px 7px 40px;background:rgba(255,250,240,.94);border-width:2px;pointer-events:auto}
+#bubble.cap::after{display:none}
+#bubble.cap::before{content:"🐺";position:absolute;left:10px;top:6px;font-size:20px}
+@media (max-height:520px){ #bubble.cap{bottom:calc(var(--sb) + 12px);left:calc(var(--sl) + 170px)!important;right:calc(var(--sr) + 140px)} }
 #fade{position:fixed;inset:0;z-index:40;background:#0b1430;color:#fff;display:grid;place-items:center;font-size:28px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .8s}
 #fade.on{opacity:1;pointer-events:auto}
 .reward{font-size:56px;text-align:center;animation:pop .4s}
@@ -148,7 +152,7 @@ button.item:hover{border-color:var(--accent)}
   <div id="qReward"></div>
 </div>
 <div class="hud" id="toasts"></div>
-<div id="bubble"></div>
+<div id="bubble" title="แตะเพื่อปิด"></div>
 <div class="hud pill" id="placeBar"><b id="pbName">จัดวาง</b><div class="pbb"><button class="btn" id="pbRot">หมุน</button><button class="btn" id="pbDone">เก็บเข้ากระเป๋า</button></div></div>
 <div class="hud" id="menu">
   <button class="btn big" id="bQuiz">ตอบคำถาม</button>
@@ -1715,6 +1719,7 @@ function drawDish(k, cv){
   }
 }
 let bubbleT = 0;
+$("bubble").addEventListener("click",()=>{ bubbleT=0; $("bubble").classList.remove("on"); });
 function say(text, sec=6){ speak(text); const b=$("bubble"); b.textContent=text; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); bubbleT=sec; }
 function showDish(k, fromCook){
   const m=MENUS[k]; drawDish(k,$("dsCanvas"));
@@ -2067,8 +2072,8 @@ function animate(){
   if(state && !perf.done){ perf.f++; perf.t+=dt; if(perf.t>4){ perf.done=true; const fps=perf.f/perf.t;
     if(fps<38){ grassMeshes.forEach(g=>g.count=Math.floor(g.userData.full*.55)); renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)); resize(); } } }
   if(state){ updateFish(dt,timeU.value); if(!document.querySelector(".modal.on") && bubbleT<=0 && !storyTimers.length){ talkT-=dt; if(talkT<=0){ talkT=rnd(45,75); if(Math.random()<.2) tellStory(pick(STORIES)); else talk(pickFact()); } } }
-  if(bubbleT>0){ bubbleT-=dt; wolf.getWorldPosition(_v); _v.y+=2.3; _v.project(camera); const b=$("bubble"), bw=b.offsetWidth, bh=b.offsetHeight, narrow=innerWidth<=820, rightPad=narrow?96:10, topPad=narrow?165:12;
-    b.style.left=Math.max(bw/2+8,Math.min(innerWidth-bw/2-rightPad,(_v.x+1)/2*innerWidth))+"px"; b.style.top=Math.max(bh+topPad,(1-_v.y)/2*innerHeight)+"px"; if(bubbleT<=0) b.classList.remove("on"); }
+  if(bubbleT>0){ bubbleT-=dt; wolf.getWorldPosition(_v); _v.y+=2.3; _v.project(camera); const b=$("bubble"), cap = TOUCH || innerWidth<=820; b.classList.toggle("cap",cap);
+    if(!cap){ const bw=b.offsetWidth, bh=b.offsetHeight; b.style.left=Math.max(bw/2+8,Math.min(innerWidth-bw/2-10,(_v.x+1)/2*innerWidth))+"px"; b.style.top=Math.max(bh+10,(1-_v.y)/2*innerHeight)+"px"; } if(bubbleT<=0) b.classList.remove("on"); }
   if(steamT>0){ steamT-=dt; } steam.forEach(st=>{ st.userData.t=(st.userData.t+dt*.5)%1; const k=st.userData.t; st.position.set(-.65+Math.sin(k*9+st.id)*.06,1.3+k*.9,0); st.scale.setScalar(.6+k*1.4); st.material.opacity = steamT>0 ? (1-k)*.45 : 0; });
   renderer.render(inside?inScene:scene,camera);
 }
