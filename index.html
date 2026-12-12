@@ -51,7 +51,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulat
 }
 @media (max-height:520px){ #menu{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 360px)} #menu .btn{width:auto;padding:6px 10px} }
 /* จอยและปุ่มกระทำ */
-#joy{left:calc(var(--sl) + 22px);bottom:calc(var(--sb) + 28px);width:128px;height:128px;border-radius:50%;background:rgba(255,250,240,.35);border:3px solid rgba(255,255,255,.75);box-shadow:inset 0 0 0 10px rgba(255,255,255,.15);touch-action:none;display:none}
+#joy{pointer-events:auto;left:calc(var(--sl) + 22px);bottom:calc(var(--sb) + 28px);width:128px;height:128px;border-radius:50%;background:rgba(255,250,240,.35);border:3px solid rgba(255,255,255,.75);box-shadow:inset 0 0 0 10px rgba(255,255,255,.15);touch-action:none;display:none}
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fffaf0,#f0dcb8);border:3px solid #d9bf93;box-shadow:0 4px 0 rgba(90,55,20,.25);pointer-events:none}
 .touch #joy{display:block}
 #right{right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 26px);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
@@ -819,6 +819,7 @@ let goal = null; // {x,z,it}
   const setK=(e)=>{ const r=joy.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2, max=r.width/2-14;
     let dx=e.clientX-cx, dy=e.clientY-cy; const d=Math.hypot(dx,dy); if(d>max){dx*=max/d;dy*=max/d;}
     knob.style.transform=`translate(${dx}px,${dy}px)`; input.jx=dx/max; input.jy=dy/max; };
+  ["touchstart","touchmove"].forEach(ev=>joy.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
   joy.addEventListener("pointerdown",e=>{ jid=e.pointerId; joy.setPointerCapture(e.pointerId); goal=null; setK(e); e.preventDefault(); });
   joy.addEventListener("pointermove",e=>{ if(e.pointerId===jid) setK(e); });
   const up=e=>{ if(e.pointerId!==jid) return; jid=null; input.jx=input.jy=0; knob.style.transform=""; };
