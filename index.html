@@ -354,6 +354,46 @@ function lumpy(r, detail, amt, seed){
   g.computeVertexNormals(); return g;
 }
 
+/* ---------- ระบบลม (ใช้กับหญ้า ต้นไม้ ดอกไม้ ต้นกก) ---------- */
+const timeU = {value:0};
+const WIND_GLSL = `uniform float uTime;
+float windAt(vec2 p){
+  float gust = .5 + .5*sin(uTime*.85 - dot(p, vec2(.42,.28)));
+  return (sin(uTime*1.7 + p.x*.6 + p.y*.4)*.55 + sin(uTime*2.9 + p.x*1.4 - p.y*1.1)*.22 + .55) * (.35 + .9*gust);
+}
+`;
+function windify(m, amp, rustle=0, inst=false, flatNormal=false){
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = timeU;
+    sh.vertexShader = WIND_GLSL + sh.vertexShader.replace("#include <project_vertex>", `
+vec4 mvPosition = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+mvPosition = instanceMatrix * mvPosition;
+#endif
+vec4 wq = modelMatrix * mvPosition;
+float hh = ${inst ? "max(position.y,0.0)" : "max(wq.y,0.0)"};
+float ww = windAt(wq.xz);
+wq.x += ww*hh*hh*${amp.toFixed(4)} + ${rustle.toFixed(4)}*sin(uTime*6.0 + wq.x*4.0 + wq.y*3.0)*hh;
+wq.z += ww*hh*hh*${(amp*.65).toFixed(4)} + ${rustle.toFixed(4)}*cos(uTime*5.3 + wq.z*4.0 + wq.y*2.0)*hh;
+mvPosition = viewMatrix * wq;
+gl_Position = projectionMatrix * mvPosition;`);
+    if(flatNormal) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>","vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;");
+  };
+  m.customProgramCacheKey = () => `wind${amp}_${rustle}_${inst}_${flatNormal}`;
+  return m;
+}
+// ใบกรอบโค้งสำหรับหญ้า/ก้านดอก: สีเข้มที่โคน สว่างที่ปลาย
+function bladeGeo(w, h, bend, seg=4){
+  const pos=[], col=[], nor=[], idx=[];
+  for(let i=0;i<=seg;i++){ const t=i/seg, ww=w*(1-t*.88), y=h*t, z=t*t*bend, sh=.42+.75*t;
+    pos.push(-ww,y,z, ww,y,z); col.push(sh*.9,sh,sh*.85, sh*.9,sh,sh*.85); nor.push(0,1,0, 0,1,0); }
+  for(let i=0;i<seg;i++){ const a=i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); g.setIndex(idx); return g;
+}
+const swayers = [];
+
 /* ---------- ท้องฟ้าและแสง ---------- */
 const SKY_TOP = new THREE.Color("#3f8fd8"), SKY_H = new THREE.Color("#cfe8fb");
 const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
@@ -471,16 +511,28 @@ world.add(makeHouse()); OBST.push([-4.1,-3.3,1.9]);
 const POND = [4.9,-2.9];
 const pond = new THREE.Group(); pond.position.set(POND[0],0,POND[1]); world.add(pond);
 pond.add(mesh(new THREE.CircleGeometry(1.45,40).rotateX(-Math.PI/2), "#2b5d73", 0,-.05,0,false));
-const waterGeo = new THREE.PlaneGeometry(3,3,28,28); waterGeo.rotateX(-Math.PI/2);
+const waterGeo = new THREE.RingGeometry(0,1.42,48,14); waterGeo.rotateX(-Math.PI/2);
 const waterAlpha = tex(128,(g,s)=>{ const gr=g.createRadialGradient(s/2,s/2,s*.38,s/2,s/2,s*.47); gr.addColorStop(0,"#fff"); gr.addColorStop(1,"#000"); g.fillStyle=gr; g.fillRect(0,0,s,s); });
 waterAlpha.encoding = THREE.LinearEncoding;
-const water = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({color:lin("#3d9ad6"),roughness:.06,metalness:.05,transparent:true,opacity:.88,alphaMap:waterAlpha,envMapIntensity:1.4}));
-water.position.y = .04; water.receiveShadow = true; pond.add(water);
+const waterNormal = (()=>{ const S=256, c=document.createElement("canvas"); c.width=c.height=S; const g=c.getContext("2d"), img=g.createImageData(S,S), H=new Float32Array(S*S);
+  const W=[[1,2,.0],[3,1,1.3],[2,5,2.1],[6,3,.7],[5,7,2.9],[9,4,1.1],[4,11,.4]];
+  for(let y=0;y<S;y++) for(let x=0;x<S;x++){ let h=0; W.forEach(([kx,ky,ph],j)=>h+=Math.sin(2*Math.PI*(kx*x+ky*y)/S+ph)/(1+j*.5)); H[y*S+x]=h; }
+  for(let y=0;y<S;y++) for(let x=0;x<S;x++){ const dx=H[y*S+(x+1)%S]-H[y*S+(x+S-1)%S], dy=H[((y+1)%S)*S+x]-H[((y+S-1)%S)*S+x];
+    const nx=-dx*.9, ny=-dy*.9, nz=1, l=Math.hypot(nx,ny,nz), i=(y*S+x)*4; img.data[i]=(nx/l*.5+.5)*255; img.data[i+1]=(ny/l*.5+.5)*255; img.data[i+2]=(nz/l*.5+.5)*255; img.data[i+3]=255; }
+  g.putImageData(img,0,0); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(6,6); return t; })();
+const water = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({color:lin("#3389c6"),roughness:.12,metalness:0,transparent:true,opacity:.9,normalMap:waterNormal,normalScale:new THREE.Vector2(.3,.3)}));
+function waterNormal2Off(t){ water.material.normalScale.set(.28+.1*Math.sin(t*.9), .28+.1*Math.cos(t*.7)); }
+const ripples = [];
+for(let i=0;i<5;i++){ const r=new THREE.Mesh(new THREE.RingGeometry(.2,.24,32).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
+  r.userData.t=-i*.45; r.position.y=.075; ripples.push(r); }
+const lilies = [];
+const reedM = windify(new THREE.MeshStandardMaterial({color:lin("#5d8a2e"),roughness:.9}), .12, .01), reedTopM = windify(new THREE.MeshStandardMaterial({color:lin("#6b4020"),roughness:.9}), .12, .01);
+water.position.y = .04; water.receiveShadow = true; pond.add(water); ripples.forEach(r=>pond.add(r));
 const stoneGeos = [lumpy(.22,1,.6,1), lumpy(.18,1,.7,5), lumpy(.26,1,.5,9)];
 const stoneMat = new THREE.MeshStandardMaterial({color:lin("#b3ada0"),roughness:.9,flatShading:true});
 for(let i=0;i<20;i++){ const a=i/20*Math.PI*2; const s=mesh(pick(stoneGeos), stoneMat, Math.cos(a)*1.45,.06,Math.sin(a)*1.45); s.rotation.set(rnd(0,3),rnd(0,3),0); s.scale.y=.7; pond.add(s); }
-for(let i=0;i<4;i++){ const l=mesh(new THREE.CircleGeometry(.2,14,.3,5.6).rotateX(-Math.PI/2), "#5aa846", rnd(-.7,.7),.07,rnd(-.7,.7),false); pond.add(l); if(i<2) pond.add(mesh(G.sph(.05,8), "#ff9fc4", l.position.x,.11,l.position.z,false)); }
-for(let i=0;i<9;i++){ const a=rnd(-.6,1.2), r=rnd(1.1,1.35); const rd=mesh(G.cyl(.012,.02,rnd(.5,.8),4), "#5d8a2e", Math.cos(a)*r,.3,Math.sin(a)*r,false); rd.rotation.z=rnd(-.15,.15); pond.add(rd); if(i%3===0) pond.add(mesh(G.cyl(.035,.035,.14,6), "#6b4020", rd.position.x,.62,rd.position.z,false)); }
+for(let i=0;i<4;i++){ const l=mesh(new THREE.CircleGeometry(.2,14,.3,5.6).rotateX(-Math.PI/2), "#5aa846", rnd(-.7,.7),.07,rnd(-.7,.7),false); pond.add(l); lilies.push(l); if(i<2) pond.add(mesh(G.sph(.05,8), "#ff9fc4", l.position.x,.11,l.position.z,false)); }
+for(let i=0;i<9;i++){ const a=rnd(-.6,1.2), r=rnd(1.1,1.35); const rd=mesh(G.cyl(.012,.02,rnd(.5,.8),4), reedM, Math.cos(a)*r,.3,Math.sin(a)*r,false); rd.rotation.z=rnd(-.15,.15); pond.add(rd); if(i%3===0) pond.add(mesh(G.cyl(.035,.035,.14,6), reedTopM, rd.position.x,.62,rd.position.z,false)); }
 OBST.push([POND[0],POND[1],1.55]);
 
 /* ---------- บ่อบาดาล ---------- */
@@ -511,7 +563,12 @@ OBST.push([STALL[0],STALL[1],1.05]);
 
 /* ---------- ต้นไม้ ---------- */
 const leafGeos = [lumpy(.75,2,.35,2), lumpy(.6,2,.4,7), lumpy(.5,2,.45,11)];
-function leafMat(c){ return mat(c,{roughness:.9}); }
+leafGeos.forEach(g=>{ const p=g.attributes.position, col=[]; g.computeBoundingSphere(); const R=g.boundingSphere.radius;
+  for(let i=0;i<p.count;i++){ const t=(p.getY(i)/R+1)/2, n=vnoise(p.getX(i)*6,p.getZ(i)*6+p.getY(i)*3), v=.62+.5*t+(n-.5)*.18; col.push(v*.97,v,v*.93); }
+  g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); });
+const leafCache = {};
+function pineMat(c){ return leafCache["p"+c] || (leafCache["p"+c] = windify(new THREE.MeshStandardMaterial({color:lin(c),roughness:.9}), .011, .006)); }
+function leafMat(c){ return leafCache[c] || (leafCache[c] = windify(new THREE.MeshStandardMaterial({color:lin(c),roughness:.9,vertexColors:true}), .011, .012)); }
 const trunkGeo = G.cyl(.11,.2,1.3,8);
 function tree(scale=1, leaf="#4f9e38", fruit="#ff9a2e"){
   const t = new THREE.Group();
@@ -521,12 +578,12 @@ function tree(scale=1, leaf="#4f9e38", fruit="#ff9a2e"){
   [[0,1.55,0,1],[.42,1.35,.15,.8],[-.38,1.4,-.12,.8],[.05,1.95,.05,.75],[-.1,1.3,.38,.65]].forEach(([x,y,z,s],k)=>{
     const l = mesh(leafGeos[k%3], leafMat(shades[k%3]), x,y,z); l.scale.setScalar(s); l.rotation.y=rnd(0,6); t.add(l); });
   if(fruit) for(let i=0;i<6;i++){ const a=rnd(0,6.3), y=rnd(1.2,1.95); t.add(mesh(G.sph(.08,8), fruit, Math.cos(a)*.72,y,Math.sin(a)*.72,false)); }
-  t.scale.setScalar(scale); return t;
+  t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t); return t;
 }
 function pine(scale=1){
   const t = new THREE.Group(); t.add(mesh(G.cyl(.08,.14,.8,7), "#6b4020", 0,.4,0));
-  [[.75,1.0,.9],[.6,.9,1.45],[.42,.8,1.95]].forEach(([r,h,y],k)=>{ const c=mesh(G.cone(r,h,9), leafMat(["#2f7a3a","#378a42","#3f9a4a"][k]), 0,y,0); c.rotation.y=k; t.add(c); });
-  t.scale.setScalar(scale); return t;
+  [[.75,1.0,.9],[.6,.9,1.45],[.42,.8,1.95]].forEach(([r,h,y],k)=>{ const c=mesh(G.cone(r,h,9), pineMat(["#2f7a3a","#378a42","#3f9a4a"][k]), 0,y,0); c.rotation.y=k; t.add(c); });
+  t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t); return t;
 }
 const blocked = (x,z,m) => inField(x,z,m) || OBST.some(([ox,oz,r])=>Math.hypot(x-ox,z-oz)<r+m);
 for(let i=0;i<34;i++){
@@ -546,25 +603,42 @@ for(let i=0;i<26;i++){
 }
 
 /* ---------- หญ้าไหวลม (instanced) ---------- */
-const timeU = {value:0};
+const grassOK = (x,z,m=.15) => !(inField(x,z,m) || OBST.slice(0,4).some(([ox,oz,rr])=>Math.hypot(x-ox,z-oz)<rr) || Math.hypot(x,z)>7.65*edgeR(Math.atan2(z,x)));
 {
-  const bw=.03, bh=.2, g=new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute([-bw,0,0, bw,0,0, -bw*.6,bh*.5,0, bw*.6,bh*.5,0, 0,bh,0],3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute([0,1,0, 0,1,0, 0,1,0, 0,1,0, 0,1,0],3));
-  g.setIndex([0,1,2, 1,3,2, 2,3,4]);
-  const m = new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,side:THREE.DoubleSide});
-  m.onBeforeCompile = sh => { sh.uniforms.uTime = timeU;
-    sh.vertexShader = "uniform float uTime;\n" + sh.vertexShader.replace("#include <begin_vertex>",
-      "#include <begin_vertex>\nvec4 wp = instanceMatrix*vec4(0.,0.,0.,1.);\nfloat sw = sin(uTime*1.7+wp.x*.7+wp.z*.5)*.6+sin(uTime*2.9+wp.x*1.3-wp.z)*.25;\ntransformed.x += sw*position.y*.45; transformed.z += sw*position.y*.25;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>","vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;"); };
-  const N = LOWEND ? 2800 : 5500, im = new THREE.InstancedMesh(g, m, N), d = new THREE.Object3D(), c = new THREE.Color();
+  const m = windify(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}), 1.7, 0, true, true);
+  const N = LOWEND ? 7000 : 16000, im = new THREE.InstancedMesh(bladeGeo(.028,.26,.07), m, N), d = new THREE.Object3D(), c = new THREE.Color();
+  const GC = ["#4f9a2e","#5ea838","#6fb543","#7fbf4a","#8cc653","#a3c95a","#5a8f2c"].map(lin), dry = lin("#c2c46a");
   let n=0, tries=0;
-  while(n<N && tries<N*4){ tries++;
-    const a=rnd(0,6.283), r=Math.sqrt(Math.random())*7.6*edgeR(a), x=Math.cos(a)*r, z=Math.sin(a)*r;
-    if(inField(x,z,.15) || OBST.slice(0,4).some(([ox,oz,rr])=>Math.hypot(x-ox,z-oz)<rr)) continue;
-    d.position.set(x,0,z); d.rotation.y=rnd(0,6.3); const s=rnd(.6,1.2); d.scale.set(s,s*rnd(.7,1.2),s); d.updateMatrix();
-    im.setMatrixAt(n,d.matrix); c.copy(lin(pick(["#5c9e36","#6fb043","#7fbd4c","#4f8f30","#8cc455"]))); im.setColorAt(n,c); n++; }
+  while(n<N && tries<N*5){ tries++;
+    const a=rnd(0,6.283), r=Math.sqrt(Math.random())*7.7, x=Math.cos(a)*r, z=Math.sin(a)*r;
+    if(!grassOK(x,z)) continue;
+    const dens = fbm(x*.5+11,z*.5+3); if(Math.random() > .35+dens*.9) continue;
+    d.position.set(x,0,z); d.rotation.set(rnd(-.12,.12), rnd(0,6.3), rnd(-.12,.12));
+    const s = rnd(.65,1.25)*(.75+dens*.6); d.scale.set(s, s*rnd(.75,1.35), s); d.updateMatrix(); im.setMatrixAt(n,d.matrix);
+    c.copy(GC[(Math.random()*GC.length)|0]).lerp(dry, Math.max(0,fbm(x*.9,z*.9)-.55)*1.4); im.setColorAt(n,c); n++; }
   im.count = n; im.receiveShadow = true; world.add(im);
+}
+/* ---------- ทุ่งดอกไม้ไหวลม ---------- */
+{
+  const patches = []; let tries = 0;
+  while(patches.length < (LOWEND?9:14) && tries<400){ tries++; const a=rnd(0,6.28), r=rnd(1.8,6.8), x=Math.cos(a)*r, z=Math.sin(a)*r;
+    if(grassOK(x,z,.6) && !patches.some(([px,pz])=>Math.hypot(px-x,pz-z)<1.6)) patches.push([x,z,pick(["#ffffff","#ffd84d","#ff7aa8","#b78cff","#ff9a3c","#7fb8ff","#ff5d5d"])]); }
+  const N = patches.length * 34;
+  const stemM = windify(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide,color:lin("#7cbf52")}), 1.7, 0, true, true);
+  const headG = new THREE.IcosahedronGeometry(.042,0); headG.scale(1.25,.55,1.25); headG.translate(0,.285,.07);
+  const headM = windify(new THREE.MeshStandardMaterial({roughness:.6,emissive:lin("#222222")}), 1.7, 0, true);
+  const eyeG = new THREE.SphereGeometry(.018,6,4); eyeG.translate(0,.3,.07);
+  const eyeM = windify(new THREE.MeshStandardMaterial({color:lin("#f2b01e"),roughness:.6}), 1.7, 0, true);
+  const stems = new THREE.InstancedMesh(bladeGeo(.012,.28,.07,3), stemM, N), heads = new THREE.InstancedMesh(headG, headM, N), eyes = new THREE.InstancedMesh(eyeG, eyeM, N);
+  const d = new THREE.Object3D(), c = new THREE.Color(); let n=0;
+  for(const [px,pz,col] of patches) for(let k=0;k<34;k++){
+    const a=rnd(0,6.28), r=Math.sqrt(Math.random())*.9, x=px+Math.cos(a)*r, z=pz+Math.sin(a)*r;
+    if(!grassOK(x,z,.1)) continue;
+    d.position.set(x,0,z); d.rotation.set(0,rnd(0,6.3),0); const s=rnd(.75,1.25); d.scale.set(s,s*rnd(.85,1.2),s); d.updateMatrix();
+    stems.setMatrixAt(n,d.matrix); heads.setMatrixAt(n,d.matrix); eyes.setMatrixAt(n,d.matrix);
+    c.copy(lin(Math.random()<.8?col:pick(["#ffffff","#ffd84d","#ff7aa8"]))); heads.setColorAt(n,c); n++;
+  }
+  for(const im of [stems,heads,eyes]){ im.count=n; im.castShadow = im!==stems; im.receiveShadow=true; world.add(im); }
 }
 
 /* ---------- เมฆ ---------- */
@@ -575,10 +649,13 @@ for(let i=0;i<9;i++){
   const a=rnd(0,6.28), r=rnd(16,26); c.userData={a,r,y:rnd(-7,6)}; c.position.set(Math.cos(a)*r,c.userData.y,Math.sin(a)*r); c.scale.setScalar(rnd(.8,1.4));
   scene.add(c); clouds.push(c);
 }
-// ละอองเกสรลอย
-const pollen = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(Array.from({length:240},(_,i)=>i%3===1?rnd(.3,3):rnd(-7,7)),3)),
-  new THREE.PointsMaterial({color:lin("#fff7c2"),size:.06,transparent:true,opacity:.8,depthWrite:false}));
-world.add(pollen);
+// กลีบดอกไม้และใบไม้ปลิวตามลม
+const PETALS = LOWEND ? 50 : 110;
+const petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(.075,.05), new THREE.MeshStandardMaterial({roughness:.8,side:THREE.DoubleSide}), PETALS);
+const petalS = [], _o = new THREE.Object3D();
+for(let i=0;i<PETALS;i++){ petalS.push({x:rnd(-10,10),y:rnd(.2,3.5),z:rnd(-10,10),a:rnd(0,6),b:rnd(0,6),sp:rnd(.6,1.3)});
+  petals.setColorAt(i, lin(pick(["#ffc4dc","#ffffff","#ffb3cf","#cfe8a0","#9ccf5c","#ffe39a"]))); }
+petals.castShadow = false; world.add(petals);
 
 /* ---------- น้องหมาป่า (ผู้เล่น) ---------- */
 function makeWolf(){
@@ -613,7 +690,7 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(.62,.72,40).rotateX(-Math.PI/
 ring.position.y=.24; ring.visible=false; world.add(ring);
 
 /* ---------- ผัก ---------- */
-const leafM = mat("#4fae3d",{roughness:.85}), stars = [];
+const leafM = windify(new THREE.MeshStandardMaterial({color:lin("#4fae3d"),roughness:.85}), .05, .01), stars = [];
 function cropModel(kind,stage){
   const g = new THREE.Group();
   const spots = [[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]];
@@ -700,7 +777,7 @@ function decorModel(id){
 }
 const decorObst = [];
 function refreshDecor(){
-  decorGroup.clear(); spinners.length = 0; decorObst.length = 0;
+  decorGroup.clear(); spinners.length = 0; decorObst.length = 0; for(let i=swayers.length-1;i>=0;i--) if(!swayers[i].parent) swayers.splice(i,1);
   if(!state) return;
   state.decor.forEach((id,i)=>{
     if(!DECOR[id] || i>=DECOR_SPOTS.length) return;
@@ -1065,8 +1142,18 @@ function animate(){
   if(state && !document.querySelector(".modal.on")) moveWolf(dt); else moveWolf(0);
   placeCam(dt);
   clouds.forEach(c=>{ c.userData.a+=dt*.012; c.position.x=Math.cos(c.userData.a)*c.userData.r; c.position.z=Math.sin(c.userData.a)*c.userData.r; });
-  if(frame%2===0){ for(let i=0;i<wp.count;i++){ const x=wBase[i*3], z=wBase[i*3+2]; wp.setY(i, Math.sin(x*3+t*2)*.015+Math.cos(z*3.4+t*1.6)*.015); } wp.needsUpdate=true; water.geometry.computeVertexNormals(); }
-  const pp=pollen.geometry.attributes.position; for(let i=0;i<pp.count;i++){ pp.setY(i, (pp.getY(i)+dt*.12) % 3.2); pp.setX(i, pp.getX(i)+Math.sin(t+i)*dt*.05); } pp.needsUpdate=true;
+  if(frame%2===0){ for(let i=0;i<wp.count;i++){ const x=wBase[i*3], z=wBase[i*3+2]; wp.setY(i, Math.sin(x*3+t*2)*.02+Math.cos(z*3.4+t*1.6)*.018+Math.sin((x+z)*6-t*3.5)*.008); } wp.needsUpdate=true; water.geometry.computeVertexNormals(); }
+  const gust = .5+.5*Math.sin(t*.85);
+  petalS.forEach((p,i)=>{ p.x += (.9+gust)*p.sp*dt; p.z += (.55+gust*.5)*p.sp*dt; p.y += Math.sin(t*1.7+i)*dt*.35 - dt*.05;
+    p.a += dt*(2+p.sp); p.b += dt*1.3;
+    if(p.x>10 || p.z>10 || p.y<.05){ const a=rnd(Math.PI,Math.PI*1.5)+rnd(-.6,.6), r=rnd(7,10); p.x=Math.cos(a)*r; p.z=Math.sin(a)*r; p.y=rnd(.4,3.5); }
+    _o.position.set(p.x,p.y,p.z); _o.rotation.set(p.a,p.b,p.a*.5); _o.updateMatrix(); petals.setMatrixAt(i,_o.matrix); });
+  petals.instanceMatrix.needsUpdate = true;
+  swayers.forEach(o=>{ const ph=o.userData.ph; o.rotation.z = Math.sin(t*1.3+ph)*.018*(.6+gust) - .012*gust; o.rotation.x = Math.cos(t*1.1+ph)*.012*(.6+gust) + .01*gust; });
+  waterNormal.offset.set(t*.05, t*.03); waterNormal2Off(t);
+  lilies.forEach((l,i)=>{ l.position.y = .07+Math.sin(t*1.8+i*2)*.012; l.rotation.y += dt*.05*(i%2?1:-1); });
+  ripples.forEach(r=>{ r.userData.t += dt; const k=r.userData.t/2.2; if(k>=1){ r.userData.t=rnd(-1.5,0); const a=rnd(0,6.28), rr=rnd(0,.9); r.position.set(Math.cos(a)*rr,.075,Math.sin(a)*rr); }
+    const kk=Math.max(0,r.userData.t/2.2); r.scale.setScalar(.15+kk*1.3); r.material.opacity = r.userData.t<0 ? 0 : .45*(1-kk); });
   stars.forEach(s=>{ s.rotation.y+=dt*2.5; s.position.y += Math.sin(t*4)*.002; });
   spinners.forEach(s=>s.rotation.z+=dt*1.5);
   if(heart.visible){ heart.userData.t+=dt; heart.position.set(wolf.position.x,2.2+heart.userData.t*.8,wolf.position.z); heart.scale.setScalar(1+Math.sin(heart.userData.t*12)*.15); if(heart.userData.t>1.4) heart.visible=false; }
