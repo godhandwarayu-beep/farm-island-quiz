@@ -101,7 +101,7 @@ input,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-rad
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .subj{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.subj button{font-size:13px;font-weight:600;padding:5px 12px;border-radius:20px;background:#fff;border:2px solid var(--line);min-height:34px}.subj button.on{background:var(--accent);border-color:#d45d07;color:#fff}
 .chip{display:inline-block;background:#ffe7cc;color:#9a4300;border-radius:10px;padding:2px 10px;font-size:13px;font-weight:600}
-.q{font-size:19px;font-weight:700;margin:10px 0 12px;line-height:1.4}
+.q{font-size:19px;font-weight:700;margin:10px 0 12px;line-height:1.45;white-space:pre-line}
 .opts{display:grid;gap:8px}
 .opt{display:flex;gap:10px;align-items:center;text-align:start;background:#fff;border:3px solid var(--line);border-radius:14px;padding:9px 12px;font-size:17px;min-height:50px}
 .opt b{flex:none;width:32px;height:32px;border-radius:10px;background:#ffe7cc;display:grid;place-items:center}
@@ -1408,12 +1408,55 @@ function gradeOk(g,cls){
 const subjOf = cat => /O-NET/i.test(cat) ? "onet" : /วิทยาศาสตร์/.test(cat) ? "sci" : "comp";
 const SUBJ = [["all","ทุกวิชา"],["comp","คอมพิวเตอร์"],["sci","วิทยาศาสตร์"],["onet","O-NET ป.6"]];
 function subjMatch(q,sj){ const g=subjOf(q[1]||""); return sj==="all" || g===sj || (sj==="sci" && g==="onet"); }
+/* ---------- โจทย์สุ่มสร้างอัตโนมัติ (ตัวเลขเปลี่ยนทุกครั้ง ไม่ซ้ำ) ---------- */
+const ri = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+function mkQ(g, q, ans, wrong, exp, cat="วิทยาการคำนวณ"){
+  const opts=[String(ans)], pool=wrong.map(String).filter(w=>w!==String(ans));
+  while(opts.length<4 && pool.length){ const w=pool.splice(Math.floor(Math.random()*pool.length),1)[0]; if(!opts.includes(w)) opts.push(w); }
+  let k=1; while(opts.length<4){ const w=String(Number(ans)+k*(k%2?1:-1)*ri(1,3)); if(!opts.includes(w)) opts.push(w); k++; }
+  opts.sort(()=>Math.random()-.5); return [g, cat+" (โจทย์สุ่ม)", q, opts, opts.indexOf(String(ans)), exp];
+}
+const GEN = [
+  ["1-3", ()=>{ const st=ri(1,6), d=ri(2,5), a=[0,1,2,3].map(i=>st+i*d); return mkQ("1-3",`ตัวเลขถัดไปคืออะไร ${a.join(", ")}, …`, st+4*d, [st+4*d+1, st+4*d-1, st+5*d, st+3*d], `เพิ่มขึ้นทีละ ${d} จึงได้ ${st+3*d} + ${d} = ${st+4*d}`); }],
+  ["4-6", ()=>{ const st=ri(1,4), m=ri(2,3), a=[0,1,2,3].map(i=>st*m**i); return mkQ("4-6",`ตัวเลขถัดไปคืออะไร ${a.join(", ")}, …`, st*m**4, [st*m**4+st, a[3]+(a[3]-a[2]), st*m**4-m, st*m**3*2+1], `แต่ละตัวคูณด้วย ${m} จึงได้ ${a[3]} × ${m} = ${st*m**4}`); }],
+  ["1-6", ()=>{ const S=["🍎","🍌","🍇","🥕","🌽","🐟","⭐","🌸"].sort(()=>Math.random()-.5), pats=[[0,1],[0,0,1],[0,1,1],[0,1,2],[0,1,2,1]], p=pick(pats), n=p.length*2+ri(0,p.length-1), seq=Array.from({length:n},(_,i)=>S[p[i%p.length]]);
+      return mkQ("1-6",`แบบรูป ${seq.join(" ")} … รูปถัดไปคืออะไร`, S[p[n%p.length]], S.slice(0,4), `แบบรูปซ้ำเป็นชุด ${p.map(i=>S[i]).join(" ")} ตัวถัดไปจึงเป็น ${S[p[n%p.length]]}`); }],
+  ["1-3", ()=>{ const s0=ri(1,4), f=ri(2,6), b=ri(1,f-1); return mkQ("1-3",`น้องหมาป่าอยู่ช่องที่ ${s0} เดินหน้า ${f} ช่อง แล้วถอยหลัง ${b} ช่อง จะอยู่ช่องที่เท่าใด`, s0+f-b, [s0+f+b, s0+f, s0-b+f+1, f-b], `${s0} + ${f} − ${b} = ${s0+f-b}`); }],
+  ["1-6", ()=>{ const n=ri(2,6), k=ri(2,5); return mkQ("1-6",`คำสั่ง "ทำซ้ำ ${n} ครั้ง: เดินหน้า ${k} ก้าว" ตัวละครเดินไปทั้งหมดกี่ก้าว`, n*k, [n+k, n*k+k, n*k-n, n*(k+1)], `เดิน ${k} ก้าว ซ้ำ ${n} ครั้ง = ${n} × ${k} = ${n*k} ก้าว`); }],
+  ["4-6", ()=>{ const a=ri(1,9), b=ri(2,6), c=ri(2,3), d=ri(1,5), v=(a+b)*c-d;
+      return mkQ("4-6",`กำหนด x = ${a}\nx = x + ${b}\nx = x × ${c}\nx = x − ${d}\nค่าสุดท้ายของ x คือเท่าใด`, v, [a+b*c-d, (a+b)*c, (a+b)*c+d, a*c+b-d], `x = ${a} → ${a+b} → ${(a+b)*c} → ${v}`); }],
+  ["4-6", ()=>{ const st=ri(0,5), n=ri(3,6), k=ri(2,5), v=st+n*k;
+      return mkQ("4-6",`กำหนด คะแนน = ${st}\nทำซ้ำ ${n} ครั้ง: คะแนน = คะแนน + ${k}\nคะแนนสุดท้ายคือเท่าใด`, v, [st+k, n*k, v+k, v-k], `${st} + (${k} × ${n}) = ${v}`); }],
+  ["4-6", ()=>{ const sc=ri(20,100), r=sc>=80?"ดีมาก":sc>=50?"ผ่าน":"ปรับปรุง";
+      return mkQ("4-6",`ถ้า คะแนน ≥ 80 แสดง "ดีมาก"\nไม่เช่นนั้น ถ้า คะแนน ≥ 50 แสดง "ผ่าน"\nไม่เช่นนั้น แสดง "ปรับปรุง"\nเมื่อคะแนน = ${sc} จะแสดงอะไร`, r, ["ดีมาก","ผ่าน","ปรับปรุง","ไม่แสดงอะไร"], `${sc} ${sc>=80?"≥ 80":sc>=50?"ไม่ถึง 80 แต่ ≥ 50":"น้อยกว่า 50"} จึงแสดง "${r}"`); }],
+  ["4-6", ()=>{ const x=ri(0,4), y=ri(0,4), R=ri(1,4), U=ri(1,4), L=ri(0,Math.min(2,x+R)), fx=x+R-L, fy=y+U;
+      return mkQ("4-6",`ตัวละครอยู่ที่ตำแหน่ง (${x}, ${y}) เดินขวา ${R} ช่อง ขึ้น ${U} ช่อง แล้วเดินซ้าย ${L} ช่อง จะอยู่ที่ตำแหน่งใด`, `(${fx}, ${fy})`, [`(${fy}, ${fx})`,`(${x+R}, ${fy})`,`(${fx}, ${y})`,`(${fx+1}, ${fy-1})`], `แกน x: ${x} + ${R} − ${L} = ${fx} · แกน y: ${y} + ${U} = ${fy}`); }],
+  ["4-6", ()=>{ const n=ri(2,16); return mkQ("4-6",`ข้อมูลขนาด ${n} ไบต์ มีกี่บิต`, n*8, [n*4, n*10, n*16, n+8], `1 ไบต์ = 8 บิต ดังนั้น ${n} × 8 = ${n*8} บิต`); }],
+  ["4-6", ()=>{ const sides=pick([3,4,5,6,8]), ang=360/sides, nm={3:"สามเหลี่ยม",4:"สี่เหลี่ยม",5:"ห้าเหลี่ยม",6:"หกเหลี่ยม",8:"แปดเหลี่ยม"};
+      return mkQ("4-6",`ต้องการให้ตัวละครวาดรูป${nm[sides]}ด้านเท่า ด้วยคำสั่ง "ทำซ้ำ ${sides} ครั้ง: เดิน 50 ก้าว แล้วหมุน ? องศา" ต้องหมุนกี่องศา`, ang, [90,120,60,72,45,180].filter(v=>v!==ang), `หมุนครบรอบ 360° ÷ ${sides} = ${ang}°`); }],
+  ["1-6", ()=>{ const items=Array.from({length:ri(6,9)},()=>pick(["🥕","🍅","🌽","🎃"])), t=pick(["🥕","🍅","🌽","🎃"]), c=items.filter(i=>i===t).length;
+      return mkQ("1-6",`ในตะกร้ามี ${items.join(" ")}\nมี ${t} กี่ชิ้น`, c, [c+1, c-1<0?c+2:c-1, items.length, c+2], `นับเฉพาะ ${t} ได้ ${c} ชิ้น`); }],
+  ["4-6", ()=>{ const arr=Array.from({length:5},()=>ri(1,30)); const so=[...arr].sort((a,b)=>a-b), pos=ri(1,3);
+      return mkQ("4-6",`เรียงตัวเลข ${arr.join(", ")} จากน้อยไปมาก ตัวที่ ${pos+1} คือเลขใด`, so[pos], [...arr.filter(v=>v!==so[pos]), so[pos]+1], `เรียงได้ ${so.join(", ")} ตัวที่ ${pos+1} คือ ${so[pos]}`); }],
+  ["4-6", ()=>{ const a=ri(1,20), b=ri(1,20), op=pick([">","<","="]), v = op===">"?a>b:op==="<"?a<b:a===b;
+      return mkQ("4-6",`ถ้า a = ${a} และ b = ${b}\nเงื่อนไข a ${op} b เป็นจริงหรือเท็จ`, v?"จริง":"เท็จ", ["จริง","เท็จ","ไม่สามารถบอกได้","ทั้งจริงและเท็จ"], `${a} ${op} ${b} ${v?"เป็นจริง":"เป็นเท็จ"}`); }],
+  ["4-6", ()=>{ const a=ri(0,1)===1, b=ri(0,1)===1, op=pick(["AND","OR"]), v=op==="AND"?a&&b:a||b, T=x=>x?"จริง":"เท็จ";
+      return mkQ("4-6",`ถ้าเงื่อนไข A เป็น${T(a)} และเงื่อนไข B เป็น${T(b)}\nA ${op} B ให้ผลเป็นอะไร`, T(v), ["จริง","เท็จ","ไม่สามารถบอกได้","ขึ้นอยู่กับตัวแปร"], `${op==="AND"?"AND เป็นจริงเมื่อทั้งสองเป็นจริงเท่านั้น":"OR เป็นจริงเมื่อมีอย่างน้อยหนึ่งเงื่อนไขเป็นจริง"}`); }]
+];
+function genQuestion(){
+  const n = parseInt(String(player.cls).replace(/\D/g,""))||6, ok = GEN.filter(([g])=>gradeOk(g,player.cls));
+  return pick(ok)[1]();
+}
+const SEEN_KEY = () => "farm:seen:"+player.id;
+function seenList(){ try{ return JSON.parse(localStorage.getItem(SEEN_KEY())||"[]"); }catch(e){ return []; } }
+function markSeen(text){ try{ const l=seenList().filter(t=>t!==text); l.push(text); localStorage.setItem(SEEN_KEY(), JSON.stringify(l.slice(-200))); }catch(e){} }
 function buildDeck(){
   const sj = state.subject || "all", byGrade = QBANK.filter(q=>gradeOk(q[0],player.cls));
   let pool = byGrade.filter(q=>subjMatch(q,sj));
   if(!pool.length) pool = QBANK.filter(q=>subjMatch(q,sj));
   if(!pool.length) pool = byGrade.length ? byGrade : QBANK;
-  deck = pool.slice().sort(()=>Math.random()-.5);
+  const seen = new Set(seenList()), fresh = pool.filter(q=>!seen.has(q[2])).sort(()=>Math.random()-.5), old = pool.filter(q=>seen.has(q[2])).sort(()=>Math.random()-.5);
+  deck = old.concat(fresh); // pop() เอาจากท้าย = ข้อที่ยังไม่เคยเห็นก่อน
 }
 function renderSubj(){
   const isP6 = /6/.test(player.cls), sj = state.subject || "all";
@@ -1424,7 +1467,8 @@ let cur=null, answered=false;
 function startQuiz(){
   if(!state) return;
   if(!deck.length) buildDeck();
-  cur=deck.pop(); answered=false;
+  const sj = state.subject || "all";
+  cur = (Math.random() < (sj==="comp"?.45:sj==="all"?.25:0)) ? genQuestion() : deck.pop(); answered=false; markSeen(cur[2]);
   const order=[0,1,2,3].filter(i=>cur[3][i]!==undefined && cur[3][i]!=="").sort(()=>Math.random()-.5);
   renderSubj(); $("qzCat").textContent = cur[1]||"คำถาม"; $("qzText").textContent = cur[2];
   $("qzOpts").innerHTML = order.map((i,k)=>`<button class="opt" data-i="${i}"><b>${"กขคง"[k]}</b><span>${esc(cur[3][i])}</span></button>`).join("");
