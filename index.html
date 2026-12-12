@@ -83,6 +83,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulat
 </style>
 </head>
 <body>
+<div id="fade"></div>
 <div id="loading">กำลังสร้างเกาะ…</div>
 <canvas id="scene"></canvas>
 
@@ -127,11 +128,17 @@ button.item:hover{border-color:var(--accent)}
 .lb td:last-child{text-align:end;font-weight:700}
 .lb tr.me td{background:#fff0d9}
 .note{font-size:13px;opacity:.7;margin-top:10px}
+.suff{background:#eef7e6;border:2px solid #cfe7bf;border-radius:14px;padding:8px 12px;font-size:14px;margin:4px 0 10px;line-height:1.55}
+.menu{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;border:3px solid var(--line);border-radius:16px;padding:8px 10px;margin-bottom:8px}
+.menu .ic{font-size:34px;text-align:center}.menu small{display:block;font-size:13px;opacity:.8}.menu .need{font-size:13px}.menu .need span{white-space:nowrap;margin-inline-end:6px}.need .no{color:#e5483b}.need .yes{color:#2b8a35}
+.menu .tip{font-size:12px;color:#4d7a2f}
+#fade{position:fixed;inset:0;z-index:40;background:#0b1430;color:#fff;display:grid;place-items:center;font-size:28px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .8s}
+#fade.on{opacity:1;pointer-events:auto}
 .reward{font-size:56px;text-align:center;animation:pop .4s}
 </style>
 
 <div class="hud pill" id="info">
-  <div class="r1"><b class="nm" id="meName">-</b><div class="money"><span><i class="coin"></i><b id="sCoins">0</b></span><span><span class="star">★</span><b id="sScore">0</b></span></div></div>
+  <div class="r1"><b class="nm" id="meName">-</b><div class="money"><span title="พลังงาน">⚡<b id="sEn">100</b></span><span><i class="coin"></i><b id="sCoins">0</b></span><span><span class="star">★</span><b id="sScore">0</b></span></div></div>
   <small id="meClass">-</small> · <span id="sync">บันทึกในเครื่อง</span><div id="wx" style="font-size:12px;opacity:.75"></div>
   <div id="qline"><b id="qTitle">เควส 1</b><span id="qDesc"></span></div>
   <div class="bar"><i id="qBar"></i></div>
@@ -189,6 +196,8 @@ button.item:hover{border-color:var(--accent)}
   <div class="bigcoin"><i class="coin"></i><span id="mkCoins">0</span> เหรียญ</div>
   <h3>ขายผลผลิต</h3>
   <div id="mkSell"></div>
+  <h3>ขายอาหารที่ทำเอง</h3>
+  <div id="mkFood"></div>
   <h3>ซื้อที่ดินขยายฟาร์ม</h3>
   <div id="mkLand"></div>
   <div class="row"><button class="btn" data-close>ปิด</button></div>
@@ -200,10 +209,29 @@ button.item:hover{border-color:var(--accent)}
   <div class="row" id="byRow"></div>
 </div></div>
 
+<div class="modal" id="mKitchen"><div class="card">
+  <h2>ครัวบ้านพอเพียง</h2>
+  <div class="suff"><b>หลักเศรษฐกิจพอเพียง</b> · <b>พอประมาณ</b> ทำพอกิน ไม่ทิ้งขว้าง · <b>มีเหตุผล</b> แปรรูปผักก่อนขายได้ราคาดีกว่า · <b>มีภูมิคุ้มกัน</b> เก็บอาหารและเงินไว้ยามจำเป็น</div>
+  <p class="sub" id="kcHave"></p>
+  <div id="kcList"></div>
+  <div class="row"><button class="btn" data-close>ปิด</button></div>
+</div></div>
+<div class="modal" id="mPantry"><div class="card">
+  <h2>ตู้กับข้าว</h2>
+  <p class="sub" id="ptInfo"></p>
+  <div id="ptList"></div>
+  <div class="row"><button class="btn" data-close>ปิด</button></div>
+</div></div>
+<div class="modal" id="mSleep"><div class="card">
+  <h2>นอนพักผ่อน</h2>
+  <p class="sub">นอนหลับจนถึงเช้าวันใหม่ พลังงานจะเต็ม 100 และผักในแปลงจะโตต่อระหว่างที่หลับ</p>
+  <div class="row"><button class="btn" data-close>ยังไม่นอน</button><button class="btn big" id="slYes">นอนเลย</button></div>
+</div></div>
 <div class="modal" id="mBag"><div class="card">
   <h2>กระเป๋าของฉัน</h2>
   <p class="sub" id="bagStats"></p>
   <h3>ของแต่งสวน</h3><div class="grid" id="bagDecor"></div>
+  <h3>อาหารในตู้กับข้าว</h3><div class="grid" id="bagFood"></div>
   <h3>ผลผลิต</h3><div class="grid" id="bagCrops"></div>
   <h3>เมล็ดพันธุ์</h3><div class="grid" id="bagSeeds"></div>
   <div class="row"><button class="btn" data-close>ปิด</button></div>
@@ -281,13 +309,14 @@ const owned = i => BASE_PLOTS.includes(i) || state.lots.includes(lotOf(i)?.id);
 let QBANK = window.DEFAULT_QUESTIONS || [];
 let player = null, state = null, deck = [], pendingAnswers = [];
 const fresh = () => ({v:2,score:0,coins:0,correct:0,total:0,golden:0,questIdx:0,questProg:0,
-  seeds:{carrot:2},crops:{},decor:[],placed:[],decorBag:{},lots:[],plots:Array(22).fill(null),updated:0});
+  seeds:{carrot:2},crops:{},food:{},energy:100,saved:0,decor:[],placed:[],decorBag:{},lots:[],plots:Array(22).fill(null),updated:0});
 function migrate(s){
   const st = Object.assign(fresh(), s||{});
   st.crops = st.crops||{}; st.lots = st.lots||[]; st.coins = st.coins||0;
   if(!st.v || st.v<2){ const old = st.plots||[]; st.plots = Array(22).fill(null);
     old.forEach((p,i)=>{ if(p && i<9) st.plots[Math.floor(i/3)*4 + i%3] = p; }); st.v = 2; }
   while(st.plots.length<22) st.plots.push(null);
+  st.food = st.food||{}; if(typeof st.energy!=="number") st.energy=100; st.saved = st.saved||0;
   if(!st.v3){ st.placed = st.placed||[]; st.decorBag = st.decorBag||{};
     (st.decor||[]).forEach((id,i)=>{ if(i<DECOR_SPOTS.length){ const [x,z]=DECOR_SPOTS[i]; st.placed.push({id,x,z,r:Math.atan2(-x,-z)}); } else st.decorBag[id]=(st.decorBag[id]||0)+1; });
     st.decor=[]; st.v3=true; }
@@ -910,6 +939,7 @@ function placeOK(x,z){
 }
 function startPlacing(id){
   if(!state.decorBag[id]) return;
+  if(inside){ closeM("mBag"); toast("ออกไปนอกบ้านก่อน แล้วค่อยจัดวางของแต่งสวนนะ"); return; }
   document.querySelectorAll(".modal.on").forEach(m=>m.id!=="mLogin"&&m.classList.remove("on"));
   stopPlacing(true);
   placing = {id, r: wolf.rotation.y + Math.PI, fixed:null, ghost: ghostOf(id)};
@@ -1004,28 +1034,33 @@ function tap(x,y){
   if(!state) return;
   ndc.set(x/innerWidth*2-1, -(y/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
   if(placing){ const h=ray.intersectObject(groundTop)[0]; if(h){ const p=world.worldToLocal(h.point.clone()); placing.fixed=[p.x,p.z]; } return; }
-  const hits = ray.intersectObjects(clickables,true);
+  const hits = ray.intersectObjects(inside?inClick:clickables,true), root = inside?inRoom:world;
   for(const h of hits){
     let o=h.object;
     while(o){
       if(o===wolf){ petWolf(); return; }
       if(o.userData.it){ const it=o.userData.it; goal={x:it.x,z:it.z,it}; ring.visible=true; return; }
-      if(o.userData.ground){ const p=world.worldToLocal(h.point.clone()); goal={x:p.x,z:p.z,it:null}; return; }
+      if(o.userData.ground){ const p=root.worldToLocal(h.point.clone()); goal={x:p.x,z:p.z,it:null}; return; }
       o=o.parent;
     }
   }
 }
-const interactables = () => [stallIt, ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
+const interactables = () => inside ? IN_ITEMS : [stallIt, doorIt, ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
 let near = null;
 function findNear(){
   let best=null, bd=1.05;
-  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:1); if(d<bd){bd=d;best=it;} }
+  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:it.type==="door"?.6:inside?.7:1); if(d<bd){bd=d;best=it;} }
   return best;
 }
 function actLabel(it){
   if(placing) return ["วางตรงนี้",true];
   if(!it) return ["เดินไปที่แปลง",false];
   if(it.type==="decor") return ["ย้ายของ",true];
+  if(it.type==="door") return ["เข้าบ้าน",true];
+  if(it.type==="exit") return ["ออกจาก\nบ้าน",true];
+  if(it.type==="bed") return ["นอนพัก",true];
+  if(it.type==="stove") return ["ทำอาหาร",true];
+  if(it.type==="pantry") return ["ตู้กับข้าว",true];
   if(it.type==="stall") return ["เปิดตลาด",true];
   if(!owned(it.i)){ const l=lotOf(it.i); return [`ซื้อแปลง\n${l.price} เหรียญ`,true]; }
   const p=state.plots[it.i], s=plotStage(p);
@@ -1047,6 +1082,11 @@ function doAction(it=near){
   if(!it) return;
   if(it.type==="stall") return openMarket();
   if(it.type==="decor") return pickUpDecor(it.idx);
+  if(it.type==="door") return enterHouse();
+  if(it.type==="exit") return exitHouse();
+  if(it.type==="bed") return openM("mSleep");
+  if(it.type==="stove") return openKitchen();
+  if(it.type==="pantry") return openPantry();
   if(!owned(it.i)){ const l=lotOf(it.i);
     if(state.coins>=l.price) return buyLot(l);
     sfx("nope"); return toast(`ต้องมี ${l.price} เหรียญ (ขาดอีก ${l.price-state.coins}) เก็บผักไปขายที่ตลาดก่อนนะ`); }
@@ -1069,8 +1109,9 @@ function moveWolf(dt){
   if(sp>.01){
     const speed = 2.8*sp;
     let nx = wolf.position.x + mx/sp*speed*dt, nz = wolf.position.z + mz/sp*speed*dt;
-    for(const [ox,oz,r] of OBST.concat(decorObst)){ const dx=nx-ox, dz=nz-oz, d=Math.hypot(dx,dz), R=r+.25; if(d<R && d>0){ nx=ox+dx/d*R; nz=oz+dz/d*R; } }
-    const a=Math.atan2(nz,nx), lim=7.1*edgeR(a), rr=Math.hypot(nx,nz); if(rr>lim){ nx*=lim/rr; nz*=lim/rr; }
+    for(const [ox,oz,r] of (inside?IN_OBST:OBST.concat(decorObst))){ const dx=nx-ox, dz=nz-oz, d=Math.hypot(dx,dz), R=r+.25; if(d<R && d>0){ nx=ox+dx/d*R; nz=oz+dz/d*R; } }
+    if(inside){ nx=Math.max(-RW+.35,Math.min(RW-.35,nx)); nz=Math.max(-RD+.35,Math.min(RD-.25,nz)); }
+    else { const a=Math.atan2(nz,nx), lim=7.1*edgeR(a), rr=Math.hypot(nx,nz); if(rr>lim){ nx*=lim/rr; nz*=lim/rr; } }
     wolf.position.x=nx; wolf.position.z=nz;
     const ang=Math.atan2(mx,mz); wolf.rotation.y += (((ang-wolf.rotation.y)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*12);
     const ph = t*11*Math.min(1,sp+.3), sg = Math.sin(ph)>0; if(sg!==moveWolf.lastSg){ moveWolf.lastSg=sg; sfx("step"); }
@@ -1105,7 +1146,7 @@ function auInit(){
     // ลมพัด
     const ws=c.createBufferSource(); ws.buffer=AU.noise; ws.loop=true; const wf=c.createBiquadFilter(); wf.type="bandpass"; wf.frequency.value=420; wf.Q.value=.6;
     AU.wind=c.createGain(); AU.wind.gain.value=.03; ws.connect(wf); wf.connect(AU.wind); AU.wind.connect(AU.music); ws.start();
-    const rs=c.createBufferSource(); rs.buffer=AU.noise; rs.loop=true; const rh=c.createBiquadFilter(); rh.type="highpass"; rh.frequency.value=900; const rl=c.createBiquadFilter(); rl.type="lowpass"; rl.frequency.value=7000;
+    const rs=c.createBufferSource(); rs.buffer=AU.noise; rs.loop=true; const rh=c.createBiquadFilter(); rh.type="highpass"; rh.frequency.value=900; const rl=c.createBiquadFilter(); rl.type="lowpass"; rl.frequency.value=3200;
     AU.rainG=c.createGain(); AU.rainG.gain.value=0; rs.connect(rh); rh.connect(rl); rl.connect(AU.rainG); AU.rainG.connect(AU.sfx); rs.start();
     AU.mNext=c.currentTime+.2; AU.mStep=0; setInterval(musicTick,120); birdLoop();
     setMusic(AU.on.music, true);
@@ -1183,6 +1224,10 @@ function sfx(n){
     case "step": noiseHit(o,t,.05,"bandpass",rnd(1800,2600),.05+Math.random()*.03,1.5); break;
     case "nope": tone(o,330,t,.12,{type:"square",vol:.04,cut:1400}); tone(o,262,t+.1,.18,{type:"square",vol:.04,cut:1400}); break;
     case "open": tone(o,660,t,.1,{vol:.06,to:880}); break;
+    case "cook": noiseHit(o,t,1.4,"bandpass",3200,.18,.7); noiseHit(o,t+.3,1.1,"bandpass",2600,.12,.7); tone(o,523,t+1.2,.4,{vol:.1,rev:.4}); tone(o,784,t+1.32,.5,{vol:.1,rev:.4}); break;
+    case "eat": for(let i=0;i<3;i++){ noiseHit(o,t+i*.16,.07,"bandpass",900,.3,2); } tone(o,660,t+.55,.2,{vol:.12,to:990}); break;
+    case "sleep": [784,659,523,392].forEach((f,i)=>tone(o,f,t+i*.3,.9,{vol:.1,rev:.6,type:"triangle"})); break;
+    case "door": tone(o,180,t,.35,{type:"sawtooth",vol:.03,to:120,cut:700}); noiseHit(o,t+.3,.12,"lowpass",300,.35); break;
     case "thunder": { const near=Math.random()<.5; if(near) noiseHit(o,t,.35,"highpass",1200,.35);
       const src=c.createBufferSource(), lp=c.createBiquadFilter(), g=c.createGain(); src.buffer=AU.noise; src.loop=true; lp.type="lowpass"; lp.frequency.setValueAtTime(near?260:150,t); lp.frequency.exponentialRampToValueAtTime(60,t+3.5);
       g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(near?1.1:.7,t+.12); g.gain.setTargetAtTime(.5,t+.3,.3); g.gain.exponentialRampToValueAtTime(.001,t+4);
@@ -1211,7 +1256,7 @@ const fmtSeeds = s => Object.entries(s).filter(([,n])=>n>0).map(([k,n])=>`เม
 function renderHud(){
   $("meName").textContent = player.name;
   $("meClass").textContent = `${player.cls} เลขที่ ${player.no}`;
-  $("sScore").textContent = state.score; $("sCoins").textContent = state.coins;
+  $("sScore").textContent = state.score; $("sCoins").textContent = state.coins; $("sEn").textContent = Math.round(state.energy); $("sEn").style.color = state.energy<20?"#e5483b":"";
   const q = questAt(state.questIdx);
   $("qTitle").textContent = `เควส ${state.questIdx+1}`;
   $("qDesc").textContent = `ตอบถูก ${state.questProg}/${q.n} ข้อ`;
@@ -1220,11 +1265,14 @@ function renderHud(){
 }
 
 /* ---------- ฟาร์ม ---------- */
+function tired(){ if(state.energy>=5) return false; sfx("nope"); toast("เหนื่อยแล้ว! เข้าบ้านไปกินอาหารหรือนอนพักก่อนนะ"); return true; }
+function useEnergy(n){ state.energy = Math.max(0, state.energy-n); if(state.energy<20 && state.energy+n>=20) setTimeout(()=>toast("พลังงานเหลือน้อย เข้าบ้านไปทำอาหารกินหรือนอนพักนะ"),600); }
 function clickPlot(i){
   const p = state.plots[i], s = plotStage(p);
-  if(!p) return openPlant(i);
+  if(!p){ if(tired()) return; return openPlant(i); }
   if(s<2){ const left=Math.ceil((CROPS[p.kind].grow-(Date.now()-p.t)/1000*CFG.GROW_SPEED)/CFG.GROW_SPEED); toast(`${CROPS[p.kind].name} จะโตในอีก ${Math.max(1,left)} วินาที`); return; }
-  const c = CROPS[p.kind];
+  if(tired()) return;
+  const c = CROPS[p.kind]; useEnergy(3);
   state.score += c.pts; state.crops[p.kind] = (state.crops[p.kind]||0) + c.yield; if(p.kind==="gold") state.golden++;
   state.plots[i] = null; sfx("harvest"); wolfJump = 1;
   floatAt(`${c.ic} +${c.yield}`, plots[i].g); toast(`เก็บ${c.name}ได้ ${c.yield} ชิ้น · ★ +${c.pts} · ขายได้ที่ตลาด`);
@@ -1243,7 +1291,7 @@ function openPlant(i){
 }
 function plant(k){
   if(plantIdx<0 || !state.seeds[k]) return;
-  state.seeds[k]--; state.plots[plantIdx] = {kind:k,t:Date.now()};
+  state.seeds[k]--; state.plots[plantIdx] = {kind:k,t:Date.now()}; useEnergy(2); renderHud();
   closeM("mPlant"); sfx("plant"); toast(`ปลูก${CROPS[k].name}แล้ว`);
   refreshPlots(); save();
 }
@@ -1260,6 +1308,10 @@ function openMarket(){
     : `<p class="note" style="margin:0">ยังไม่มีผลผลิต ปลูกผักแล้วเก็บเกี่ยวก่อนนะ</p>`;
   $("mkSell").querySelectorAll("[data-sell]").forEach(b=>b.addEventListener("click",()=>{ sell(b.dataset.sell, b.dataset.n==="all"?state.crops[b.dataset.sell]:1); openMarket(); }));
   const sa=$("sellAll"); if(sa) sa.addEventListener("click",()=>{ Object.keys(CROPS).forEach(k=>state.crops[k]>0&&sell(k,state.crops[k],true)); sfx("coin"); openMarket(); });
+  const foods = Object.keys(MENUS).filter(k=>state.food[k]>0);
+  $("mkFood").innerHTML = foods.length ? foods.map(k=>`<div class="sell"><div class="ic">${MENUS[k].ic}</div><div><b>${MENUS[k].name}</b> ×${state.food[k]}<small>จานละ ${MENUS[k].price} เหรียญ</small></div>
+    <div class="bt"><button class="btn coinb" data-food="${k}">ขาย 1</button></div></div>`).join("") : `<p class="note" style="margin:0">ยังไม่มีอาหาร เข้าบ้านไปทำอาหารจากผักที่ปลูกเองได้ แปรรูปแล้วขายได้ราคาดีกว่าขายผักสด</p>`;
+  $("mkFood").querySelectorAll("[data-food]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.food; if(!state.food[k]) return; state.food[k]--; state.coins+=MENUS[k].price; sfx("coin"); toast(`ขาย${MENUS[k].name} ได้ ${MENUS[k].price} เหรียญ`); renderHud(); save(); openMarket(); }));
   $("mkLand").innerHTML = LOTS.map(l=>{ const own=state.lots.includes(l.id);
     return `<div class="land ${own?"own":""}"><div><b>${l.name}</b><small style="display:block;opacity:.7">${l.plots.length} แปลง${own?" · เป็นของเราแล้ว":` · ${l.price} เหรียญ`}</small></div>
       ${own?"<span>✓</span>":`<button class="btn ${state.coins>=l.price?"green":""}" data-lot="${l.id}" ${state.coins>=l.price?"":"disabled"}>ซื้อ</button>`}</div>`; }).join("");
@@ -1351,7 +1403,8 @@ $("bQuiz").addEventListener("click",startQuiz);
 
 /* ---------- กระเป๋า / อันดับ ---------- */
 $("bBag").addEventListener("click",()=>{
-  $("bagStats").textContent = `ตอบถูก ${state.correct} จาก ${state.total} ข้อ · เหรียญ ${state.coins} · คะแนนฟาร์ม ${state.score}`;
+  $("bagStats").textContent = `ตอบถูก ${state.correct} จาก ${state.total} ข้อ · เหรียญ ${state.coins} · คะแนนฟาร์ม ${state.score} · พลังงาน ${Math.round(state.energy)} · ประหยัดค่าอาหารได้ ${state.saved} เหรียญ`;
+  $("bagFood").innerHTML = Object.keys(MENUS).map(k=>`<div class="item ${state.food[k]?"":"dim"}"><div class="ic">${MENUS[k].ic}</div>${MENUS[k].name}<br><b>×${state.food[k]||0}</b></div>`).join("");
   $("bagCrops").innerHTML = Object.keys(CROPS).map(k=>`<div class="item ${state.crops[k]?"":"dim"}"><div class="ic">${CROPS[k].ic}</div>${CROPS[k].name}<br><b>×${state.crops[k]||0}</b></div>`).join("");
   $("bagSeeds").innerHTML = Object.keys(CROPS).map(k=>`<div class="item ${state.seeds[k]?"":"dim"}"><div class="ic">${CROPS[k].ic}</div>เมล็ด${CROPS[k].name}<br><b>×${state.seeds[k]||0}</b></div>`).join("");
   const onIsland={}; state.placed.forEach(d=>onIsland[d.id]=(onIsland[d.id]||0)+1);
@@ -1407,6 +1460,7 @@ async function login(name,cls,no){
   nameTag = textSprite(name,"rgba(255,250,240,.92)","#3b2716",320,96,42); nameTag.position.y=1.85; nameTag.scale.multiplyScalar(.85); wolf.add(nameTag);
   $("sync").textContent = CFG.API_URL ? "เชื่อม Sheet แล้ว" : "บันทึกในเครื่อง";
   setTimeout(()=>toast(TOUCH ? "ใช้จอยซ้ายล่างพาน้องหมาป่าเดินไปที่แปลง แล้วกดปุ่มส้ม" : "เดินด้วย W A S D แล้วกด E ที่แปลงผัก"),500);
+  if(new URLSearchParams(location.search).get("scene")==="house") setTimeout(enterHouse,300);
   if(state.total===0) setTimeout(()=>toast("เริ่มจากปลูกแครอท 2 เมล็ดที่มี แล้วไปตอบคำถามรับเมล็ดเพิ่มนะ"),3200);
   save();
 }
@@ -1416,6 +1470,145 @@ $("fLogin").addEventListener("submit",e=>{ e.preventDefault();
 try{ const last=JSON.parse(localStorage.getItem("farm:last")); if(last){ $("iName").value=last.name; $("iClass").value=last.cls; $("iNo").value=last.no; } }catch(e){}
 loadQuestions();
 if(document.fonts) document.fonts.ready.then(()=>{ const ns=textSprite("ตลาด","#ffd75a"); ns.position.copy(stallSign.position); ns.scale.copy(stallSign.scale); stall.remove(stallSign); stall.add(ns); });
+
+/* ---------- บ้าน: ภายใน ห้องนอน ห้องครัว ---------- */
+const MENUS = {
+  tomjuice:{name:"น้ำมะเขือเทศคั้นสด", ic:"🥤", need:{tomato:2}, en:12, price:16, tip:"ทำเครื่องดื่มเองจากผักในสวน ไม่ต้องซื้อน้ำหวาน ดีต่อสุขภาพและประหยัด"},
+  cornboil:{name:"ข้าวโพดต้ม", ic:"🌽", need:{corn:2}, en:15, price:22, tip:"ของว่างง่าย ๆ จากผลผลิตของเรา ทำพอกินพอดี ไม่เหลือทิ้ง"},
+  somtam:{name:"ส้มตำแครอท", ic:"🥗", need:{carrot:3,tomato:1}, en:20, price:26, tip:"ผักหลายชนิดรวมกันเป็นอาหารครบหมู่ ใช้ของที่มีให้คุ้มค่า"},
+  stirfry:{name:"ผัดผักรวมมิตร", ic:"🥘", need:{carrot:1,corn:1,tomato:1}, en:28, price:32, tip:"ปลูกผักหลายอย่างไว้ ทำอาหารได้หลากหลาย ไม่ต้องพึ่งตลาดอย่างเดียว"},
+  pumpkinsoup:{name:"แกงจืดฟักทอง", ic:"🍲", need:{pumpkin:1,carrot:1}, en:30, price:40, tip:"ฟักทองสดขายได้ 14 เหรียญ แต่ทำเป็นแกงขายได้ 40 เหรียญ นี่คือการแปรรูปเพิ่มมูลค่า"},
+  sunseed:{name:"เมล็ดทานตะวันอบ", ic:"🌻", need:{sunflower:2}, en:10, price:36, tip:"เก็บไว้กินได้นาน เป็นอาหารสำรองยามจำเป็น (มีภูมิคุ้มกัน)"},
+  goldcake:{name:"เค้กแครอททอง", ic:"🍰", need:{gold:1,carrot:2}, en:50, price:120, tip:"ของพิเศษทำนาน ๆ ครั้ง ใช้ของมีค่าอย่างมีเหตุผล"}
+};
+let inside = false;
+const inScene = new THREE.Scene(); inScene.background = lin("#cfe8fb").clone();
+{ const g = mesh(new THREE.CircleGeometry(30,48).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({map:T.grass,roughness:1}), 0,-.03,0,false); inScene.add(g); }
+const inRoom = new THREE.Group(); inScene.add(inRoom);
+inScene.add(new THREE.HemisphereLight(lin("#fff4e0"), lin("#5a4632"), .7));
+const inLamp = new THREE.PointLight(lin("#ffd9a0"), 1.2, 12, 1.6); inLamp.position.set(0,2.3,0); inScene.add(inLamp);
+const inSun = new THREE.DirectionalLight(lin("#fff1d6"), 1.1); inSun.position.set(-3,5,4); inSun.castShadow=true; inSun.shadow.mapSize.set(1024,1024);
+Object.assign(inSun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.5,far:20}); inSun.shadow.bias=-.0004; inScene.add(inSun);
+const RW=3.3, RD=2.5, RH=2.6;
+{
+  const floorTex = T.wood.clone(); floorTex.needsUpdate=true; floorTex.repeat.set(4,4);
+  const floor = mesh(new THREE.PlaneGeometry(RW*2,RD*2).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({map:floorTex,roughness:.75}), 0,0,0,false);
+  floor.userData.ground = true; inRoom.add(floor);
+  const wallM = new THREE.MeshStandardMaterial({map:T.siding,roughness:.85}), lowM = mat("#c98f5a");
+  const wall = (w,x,z,ry)=>{ const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry;
+    const m1=new THREE.Mesh(new THREE.PlaneGeometry(w,RH),wallM); m1.position.y=RH/2; m1.receiveShadow=true; g.add(m1);
+    const m2=new THREE.Mesh(new THREE.PlaneGeometry(w,.7),lowM); m2.position.set(0,.35,.005); g.add(m2); inRoom.add(g); return g; };
+  wall(RW*2,0,-RD,0); wall(RD*2,-RW,0,Math.PI/2); wall(RD*2,RW,0,-Math.PI/2); wall(RW*2,0,RD,Math.PI);
+  // ขอบผนัง ฐานบ้าน (แบบบ้านตุ๊กตาผ่าครึ่ง)
+  const trim = mat("#9c5a34");
+  inRoom.add(mesh(G.box(RW*2+.3,.16,.16),trim,0,RH,-RD-.08)); inRoom.add(mesh(G.box(.16,.16,RD*2+.3),trim,-RW-.08,RH,0)); inRoom.add(mesh(G.box(.16,.16,RD*2+.3),trim,RW+.08,RH,0));
+  inRoom.add(mesh(G.box(RW*2+.4,.25,RD*2+.4),WM.stone,0,-.13,0,false));
+  for(const [x,z] of [[-RW-.08,-RD-.08],[RW+.08,-RD-.08],[-RW-.08,RD+.08],[RW+.08,RD+.08]]) inRoom.add(mesh(G.box(.2,RH,.2),trim,x,RH/2,z));
+  inRoom.add(mesh(G.box(RW*2+.3,.18,.16),trim,0,.09,RD+.08));
+  // หน้าต่าง (เห็นท้องฟ้าข้างนอก)
+  inRoom.add(mesh(G.box(1.3,.95,.06),WM.wood,.9,1.6,-RD+.02));
+  const winIn = new THREE.Mesh(new THREE.PlaneGeometry(1.15,.8), new THREE.MeshBasicMaterial({color:0x9fd0ff})); winIn.position.set(.9,1.6,-RD+.06); inRoom.add(winIn); inRoom.userData.win = winIn;
+  inRoom.add(mesh(G.box(1.2,.05,.05),WM.wood,.9,1.6,-RD+.07,false)); inRoom.add(mesh(G.box(.05,.85,.05),WM.wood,.9,1.6,-RD+.07,false));
+  // พรม
+  inRoom.add(mesh(new THREE.CircleGeometry(1.1,32).rotateX(-Math.PI/2), mat("#d9734e"), 0,.01,.2,false));
+  inRoom.add(mesh(new THREE.RingGeometry(.85,.95,32).rotateX(-Math.PI/2), mat("#f6d38a"), 0,.015,.2,false));
+}
+// เตียง (ซ้ายหลัง)
+const bed = new THREE.Group(); bed.position.set(-2.3,0,-1.4);
+bed.add(mesh(G.box(1.5,.35,2),WM.wood,0,.25,0)); bed.add(mesh(G.box(1.4,.2,1.9),"#fffaf0",0,.5,0));
+bed.add(mesh(G.box(1.42,.12,1.2),"#6aa9e0",0,.62,.35)); bed.add(mesh(G.box(.9,.16,.4),"#ffffff",0,.68,-.7));
+bed.add(mesh(G.box(1.5,.9,.1),WM.wood,0,.55,-1)); inRoom.add(bed);
+// ครัว (ขวาหลัง)
+const kitchen = new THREE.Group(); kitchen.position.set(2.2,0,-2.05);
+kitchen.add(mesh(G.box(2,.9,.8),WM.wood,0,.45,0)); kitchen.add(mesh(G.box(2.05,.06,.85),"#e9e2d3",0,.92,0));
+kitchen.add(mesh(G.box(.8,.05,.6),"#3a3a40",-.45,.96,0));
+for(const x of [-.65,-.25]) kitchen.add(mesh(new THREE.TorusGeometry(.12,.02,8,20).rotateX(Math.PI/2),"#222",x,.99,0,false));
+const pot = new THREE.Group(); pot.position.set(-.65,1,0); pot.add(mesh(G.cyl(.16,.13,.22,16),mat("#b0b6bd",{metalness:.6,roughness:.35}),0,.11,0)); pot.add(mesh(G.cyl(.17,.17,.03,16),mat("#8d949b",{metalness:.6,roughness:.4}),0,.23,0)); kitchen.add(pot);
+for(let i=0;i<4;i++) kitchen.add(mesh(G.cyl(.07,.07,.18,10),mat(["#ff9a3c","#e5483b","#ffd23f","#7cbf52"][i],{roughness:.4}),.35+i*.17,1.04,-.2));
+kitchen.add(mesh(G.box(1.8,.05,.3),WM.wood,0,1.8,-.25)); for(let i=0;i<5;i++) kitchen.add(mesh(G.cyl(.08,.08,.22,10),mat(["#f2d6a2","#e9c27a","#d6e8c4","#f7c6c6","#cfe0f5"][i],{roughness:.3,transparent:true,opacity:.9}),-.7+i*.35,1.94,-.25));
+inRoom.add(kitchen);
+const steam = []; for(let i=0;i<6;i++){ const st=new THREE.Mesh(G.sph(.07,8), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false})); st.userData.t=i/6; kitchen.add(st); steam.push(st); }
+// ตู้กับข้าว (ซ้ายหน้า)
+const pantry = new THREE.Group(); pantry.position.set(-3,0,.9); pantry.rotation.y=Math.PI/2;
+pantry.add(mesh(G.box(1.2,1.7,.5),WM.wood,0,.85,0)); for(const x of [-.29,.29]) pantry.add(mesh(G.box(.56,1.55,.04),"#e9d3a8",x,.85,.26)); pantry.add(mesh(G.sph(.03,8),"#ffd75e",-.05,.9,.3)); pantry.add(mesh(G.sph(.03,8),"#ffd75e",.05,.9,.3));
+inRoom.add(pantry);
+// โต๊ะอาหาร
+const table = new THREE.Group(); table.position.set(.6,0,.35);
+table.add(mesh(G.cyl(.65,.65,.07,24),WM.wood,0,.75,0)); table.add(mesh(G.cyl(.06,.1,.72,10),WM.wood,0,.37,0));
+table.add(mesh(G.cyl(.08,.06,.2,10),"#7fb8ff",0,.88,0)); for(let i=0;i<4;i++) table.add(mesh(G.sph(.05,8),pick(["#ff6fa5","#ffe066","#fff"]),Math.cos(i*1.6)*.05,1.02,Math.sin(i*1.6)*.05,false));
+for(const a of [0,Math.PI]){ const ch=new THREE.Group(); ch.position.set(Math.sin(a)*.95,0,Math.cos(a)*.95); ch.rotation.y=a; ch.add(mesh(G.box(.45,.06,.45),WM.wood,0,.45,0)); ch.add(mesh(G.box(.45,.5,.06),WM.wood,0,.72,.2)); for(const [x,z] of [[-.18,-.18],[.18,-.18],[-.18,.18],[.18,.18]]) ch.add(mesh(G.box(.05,.45,.05),WM.wood,x,.22,z)); table.add(ch); }
+inRoom.add(table);
+// ต้นไม้ในกระถาง และกรอบรูป
+inRoom.add(mesh(G.cyl(.22,.17,.35,14),"#c46a3c",2.9,.17,1.9)); { const b=mesh(leafGeos[0],leafMat("#4f9e38"),2.9,.6,1.9); b.scale.setScalar(.55); inRoom.add(b); }
+inRoom.add(mesh(G.box(.8,.6,.04),WM.wood,-1.3,1.7,-RD+.03)); inRoom.add(mesh(G.box(.68,.48,.02),"#8fd0ff",-1.3,1.7,-RD+.06,false));
+// ทางออก
+inRoom.add(mesh(G.box(1.1,.03,.6),"#8a5a2e",0,.015,RD-.35,false));
+const exitSign = textSprite("ประตูออก","#fff3c4"); exitSign.position.set(0,.6,RD-.35); inRoom.add(exitSign);
+const IN_ITEMS = [
+  {type:"bed", x:-2.3, z:-.2, obj:bed},
+  {type:"stove", x:1.6, z:-1.3, obj:kitchen},
+  {type:"pantry", x:-2.4, z:.9, obj:pantry},
+  {type:"exit", x:0, z:RD-.45, obj:exitSign}
+];
+IN_ITEMS.forEach(it=>it.obj.userData.it=it);
+const IN_OBST = [[-2.3,-1.4,.95],[-2.3,-.8,.75],[2.2,-2.05,.55],[1.5,-2.05,.55],[2.9,-2.05,.55],[-3,.9,.55],[-3,.4,.45],[-3,1.4,.45],[.6,.35,.75],[2.9,1.9,.35]];
+const inClick = [inRoom];
+const doorIt = {type:"door", x:-3.1, z:-1.95, obj:null};
+function fadeDo(text, fn, hold=700){ const f=$("fade"); f.textContent=text||""; f.classList.add("on"); setTimeout(()=>{ fn(); setTimeout(()=>f.classList.remove("on"),hold); },800); }
+function enterHouse(){
+  if(placing){ toast("วางของก่อนเข้าบ้านนะ"); return; }
+  sfx("door"); goal=null;
+  fadeDo("", ()=>{ inside=true; inRoom.add(wolf); inRoom.add(wolfBlob); inRoom.add(ring);
+    wolf.position.set(0,0,RD-.7); wolf.rotation.y=Math.PI; cam.az=0; cam.pol=.85; cam.tr=cam.r=Math.max(8,cam.def*.72); cam.target.set(0,.4,.4); lastLabel="";
+    toast(ENV.rain>.3 ? "หลบฝนในบ้านแล้ว เสียงฝนเบาลง" : "ยินดีต้อนรับกลับบ้าน!"); }, 300);
+}
+function exitHouse(){
+  sfx("door"); goal=null;
+  fadeDo("", ()=>{ inside=false; world.add(wolf); world.add(wolfBlob); world.add(ring);
+    wolf.position.set(-2.7,0,-1.4); wolf.rotation.y=.62; cam.tr=cam.r=cam.def; cam.az=.62+Math.PI; cam.pol=.95; cam.target.set(-2.3,.4,-1.2); lastLabel=""; }, 300);
+}
+function openKitchen(){
+  const haveTxt = Object.keys(CROPS).filter(k=>state.crops[k]>0).map(k=>`${CROPS[k].ic} ${CROPS[k].name} ${state.crops[k]}`).join(" · ");
+  $("kcHave").textContent = haveTxt ? "ผลผลิตที่มี: "+haveTxt : "ยังไม่มีผลผลิต ออกไปปลูกและเก็บผักก่อนนะ";
+  $("kcList").innerHTML = Object.entries(MENUS).map(([k,m])=>{ const ok=Object.entries(m.need).every(([c,n])=>(state.crops[c]||0)>=n);
+    const raw=Object.entries(m.need).reduce((a,[c,n])=>a+CROPS[c].price*n,0);
+    return `<div class="menu"><div class="ic">${m.ic}</div><div><b>${m.name}</b>
+      <div class="need">${Object.entries(m.need).map(([c,n])=>`<span class="${(state.crops[c]||0)>=n?"yes":"no"}">${CROPS[c].ic} ${CROPS[c].name} ${state.crops[c]||0}/${n}</span>`).join("")}</div>
+      <small>กินได้พลัง +${m.en} · ขายได้ ${m.price} เหรียญ (ขายผักสดได้แค่ ${raw})</small><div class="tip">${m.tip}</div></div>
+      <button class="btn ${ok?"big":""}" data-cook="${k}" ${ok?"":"disabled"}>ทำ</button></div>`; }).join("");
+  $("kcList").querySelectorAll("[data-cook]").forEach(b=>b.addEventListener("click",()=>cook(b.dataset.cook)));
+  openM("mKitchen");
+}
+let steamT = 0;
+function cook(k){
+  const m=MENUS[k]; if(!Object.entries(m.need).every(([c,n])=>(state.crops[c]||0)>=n)) return;
+  Object.entries(m.need).forEach(([c,n])=>state.crops[c]-=n);
+  state.food[k]=(state.food[k]||0)+1; useEnergy(1); sfx("cook"); steamT=3; wolfJump=1;
+  toast(`ทำ${m.name}เสร็จแล้ว! เก็บไว้ในตู้กับข้าว`); renderHud(); save(); openKitchen();
+}
+function openPantry(){
+  const have = Object.keys(MENUS).filter(k=>state.food[k]>0);
+  $("ptInfo").textContent = `พลังงาน ${Math.round(state.energy)}/100 · ประหยัดค่าอาหารไปแล้ว ${state.saved} เหรียญ (กินอาหารที่ทำเองแทนการซื้อ)`;
+  $("ptList").innerHTML = have.length ? have.map(k=>{ const m=MENUS[k];
+    return `<div class="menu"><div class="ic">${m.ic}</div><div><b>${m.name}</b> ×${state.food[k]}<small>กินได้พลัง +${m.en} · หรือนำไปขายที่ตลาดได้ ${m.price} เหรียญ</small></div>
+      <button class="btn green" data-eat="${k}">กิน</button></div>`; }).join("")
+    : `<p class="note" style="margin:0">ตู้ว่างเปล่า ไปที่ครัวเพื่อทำอาหารจากผักที่ปลูกเองนะ</p>`;
+  $("ptList").querySelectorAll("[data-eat]").forEach(b=>b.addEventListener("click",()=>eat(b.dataset.eat)));
+  openM("mPantry");
+}
+function eat(k){
+  const m=MENUS[k]; if(!state.food[k]) return;
+  if(state.energy>=100){ toast("อิ่มแล้ว! กินพอประมาณ เก็บไว้กินทีหลังหรือนำไปขายดีกว่า"); return; }
+  state.food[k]--; state.energy=Math.min(100,state.energy+m.en); state.saved+=m.price; sfx("eat"); wolfJump=1;
+  toast(`อร่อย! พลัง +${m.en} · ประหยัดค่าอาหาร ${m.price} เหรียญ`); renderHud(); save(); openPantry();
+}
+$("slYes").addEventListener("click",()=>{ closeM("mSleep"); sfx("sleep");
+  fadeDo("Zzz… หลับฝันดี", ()=>{
+    const cyc=(ENV.t%DAY_LEN)/DAY_LEN, add=((1.02-cyc)%1)*DAY_LEN;
+    ENV.t += add; state.plots.forEach(p=>{ if(p) p.t -= add*1000; }); state.energy=100;
+    setWeather("clear",true); ENV.cloud=ENV.tc; ENV.rain=ENV.tr; refreshPlots(); renderHud(); save();
+    setTimeout(()=>toast("อรุณสวัสดิ์! พลังงานเต็มแล้ว ผักในแปลงก็โตขึ้นด้วย"),900);
+  }, 1300); });
 
 /* ---------- กลางวัน/กลางคืน และสภาพอากาศ ---------- */
 const DAY_LEN = 420; // 1 วันในเกม = 7 นาที
@@ -1449,7 +1642,7 @@ const WX = {
   rain:{c:.8,r:.75,s:false,msg:"ฝนตกแล้ว! น้ำฝนช่วยให้ผักโตเร็วขึ้น"},
   storm:{c:1,r:1,s:true,msg:"พายุฝนฟ้าคะนองมาแล้ว! ผักโตเร็วขึ้น"}
 };
-function setWeather(k, quiet){ const w=WX[k]; ENV.kind=k; ENV.tc=w.c; ENV.tr=w.r; ENV.storm=w.s; ENV.next = k==="clear"?rnd(70,130):rnd(45,90); if(!quiet && state) toast(w.msg); }
+function setWeather(k, quiet){ const w=WX[k]; ENV.kind=k; ENV.tc=w.c; ENV.tr=w.r; ENV.storm=w.s; ENV.next = k==="clear"?rnd(70,130):rnd(45,90); if(!quiet && state){ toast(w.msg); if(w.r>0 && !inside) setTimeout(()=>toast("หลบฝนเข้าบ้านได้นะ เดินไปที่ประตูบ้าน"),2600); } }
 function lightning(){
   const p=bolt.geometry.attributes.position, a=rnd(0,6.28), r=rnd(4,14); let x=cam.target.x+Math.cos(a)*r, z=cam.target.z+Math.sin(a)*r, y=24;
   for(let i=0;i<14;i++){ p.setXYZ(i,x,y,z); x+=rnd(-1.2,1.2); z+=rnd(-1.2,1.2); y-=rnd(1.4,2.2); } p.needsUpdate=true;
@@ -1496,7 +1689,9 @@ function updateEnv(dt,t){
   // ฟ้าแลบ
   if(ENV.storm && rn>.5){ ENV.nextBolt-=dt; if(ENV.nextBolt<=0){ ENV.nextBolt=rnd(4,11); lightning(); } }
   // เสียงฝนและลม
-  if(AU.ctx && AU.rainG){ AU.rainG.gain.setTargetAtTime(rn*.28, AU.ctx.currentTime, .4); AU.wind.gain.setTargetAtTime(.03+.07*cl, AU.ctx.currentTime, .6); }
+  if(AU.ctx && AU.rainG){ AU.rainG.gain.setTargetAtTime(rn*(inside?.025:.075), AU.ctx.currentTime, .4); AU.wind.gain.setTargetAtTime(.03+.07*cl, AU.ctx.currentTime, .6); }
+  inScene.background.copy(skyMat.uniforms.hor.value);
+  inRoom.userData.win.material.color.copy(skyMat.uniforms.hor.value).lerp(skyMat.uniforms.top.value,.4); inSun.intensity = (.3+1.1*day)*(1-.5*cl); inLamp.intensity = .6+(1-day)*1.2;
   // ป้ายเวลา/อากาศ
   ENV.lab -= dt; if(ENV.lab<=0 && state){ ENV.lab=1;
     const tl = warm>.35 && sh>-.1 ? (sx>0?"ยามเช้า":"ยามเย็น") : day>.5 ? "กลางวัน" : "กลางคืน";
@@ -1549,7 +1744,8 @@ function animate(){
   acc+=dt; if(acc>1){ acc=0; if(state && ENV.rain>.3) state.plots.forEach(p=>{ if(p) p.t -= 600*ENV.rain*acc0; }); refreshPlots(); }
   if(state && !perf.done){ perf.f++; perf.t+=dt; if(perf.t>4){ perf.done=true; const fps=perf.f/perf.t;
     if(fps<38){ grassMeshes.forEach(g=>g.count=Math.floor(g.userData.full*.55)); renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)); resize(); } } }
-  renderer.render(scene,camera);
+  if(steamT>0){ steamT-=dt; } steam.forEach(st=>{ st.userData.t=(st.userData.t+dt*.5)%1; const k=st.userData.t; st.position.set(-.65+Math.sin(k*9+st.id)*.06,1.3+k*.9,0); st.scale.setScalar(.6+k*1.4); st.material.opacity = steamT>0 ? (1-k)*.45 : 0; });
+  renderer.render(inside?inScene:scene,camera);
 }
 animate();
 $("loading").remove();
