@@ -132,6 +132,9 @@ button.item:hover{border-color:var(--accent)}
 .menu{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;border:3px solid var(--line);border-radius:16px;padding:8px 10px;margin-bottom:8px}
 .menu .ic{font-size:34px;text-align:center}.menu small{display:block;font-size:13px;opacity:.8}.menu .need{font-size:13px}.menu .need span{white-space:nowrap;margin-inline-end:6px}.need .no{color:#e5483b}.need .yes{color:#2b8a35}
 .menu .tip{font-size:12px;color:#4d7a2f}
+#bubble{position:fixed;z-index:7;max-width:min(300px,78vw);background:#fff;border:3px solid var(--ink);border-radius:18px;padding:8px 12px;font-size:15px;font-weight:600;line-height:1.45;transform:translate(-50%,-100%);pointer-events:none;display:none;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:var(--ink);border-bottom:0}
+#bubble.on{display:block;animation:pop .25s}
 #fade{position:fixed;inset:0;z-index:40;background:#0b1430;color:#fff;display:grid;place-items:center;font-size:28px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .8s}
 #fade.on{opacity:1;pointer-events:auto}
 .reward{font-size:56px;text-align:center;animation:pop .4s}
@@ -145,6 +148,7 @@ button.item:hover{border-color:var(--accent)}
   <div id="qReward"></div>
 </div>
 <div class="hud" id="toasts"></div>
+<div id="bubble"></div>
 <div class="hud pill" id="placeBar"><b id="pbName">จัดวาง</b><div class="pbb"><button class="btn" id="pbRot">หมุน</button><button class="btn" id="pbDone">เก็บเข้ากระเป๋า</button></div></div>
 <div class="hud" id="menu">
   <button class="btn big" id="bQuiz">ตอบคำถาม</button>
@@ -215,6 +219,12 @@ button.item:hover{border-color:var(--accent)}
   <p class="sub" id="kcHave"></p>
   <div id="kcList"></div>
   <div class="row"><button class="btn" data-close>ปิด</button></div>
+</div></div>
+<div class="modal" id="mDish"><div class="card" style="text-align:center">
+  <h2 id="dsTitle">อาหารพร้อมแล้ว!</h2>
+  <canvas id="dsCanvas" width="480" height="340" style="width:100%;max-width:360px;border-radius:18px;background:#fff6e6"></canvas>
+  <p class="sub" id="dsInfo" style="margin-top:8px"></p>
+  <div class="row" id="dsRow"></div>
 </div></div>
 <div class="modal" id="mPantry"><div class="card">
   <h2>ตู้กับข้าว</h2>
@@ -1473,13 +1483,13 @@ if(document.fonts) document.fonts.ready.then(()=>{ const ns=textSprite("ตล�
 
 /* ---------- บ้าน: ภายใน ห้องนอน ห้องครัว ---------- */
 const MENUS = {
-  tomjuice:{name:"น้ำมะเขือเทศคั้นสด", ic:"🥤", need:{tomato:2}, en:12, price:16, tip:"ทำเครื่องดื่มเองจากผักในสวน ไม่ต้องซื้อน้ำหวาน ดีต่อสุขภาพและประหยัด"},
-  cornboil:{name:"ข้าวโพดต้ม", ic:"🌽", need:{corn:2}, en:15, price:22, tip:"ของว่างง่าย ๆ จากผลผลิตของเรา ทำพอกินพอดี ไม่เหลือทิ้ง"},
-  somtam:{name:"ส้มตำแครอท", ic:"🥗", need:{carrot:3,tomato:1}, en:20, price:26, tip:"ผักหลายชนิดรวมกันเป็นอาหารครบหมู่ ใช้ของที่มีให้คุ้มค่า"},
-  stirfry:{name:"ผัดผักรวมมิตร", ic:"🥘", need:{carrot:1,corn:1,tomato:1}, en:28, price:32, tip:"ปลูกผักหลายอย่างไว้ ทำอาหารได้หลากหลาย ไม่ต้องพึ่งตลาดอย่างเดียว"},
-  pumpkinsoup:{name:"แกงจืดฟักทอง", ic:"🍲", need:{pumpkin:1,carrot:1}, en:30, price:40, tip:"ฟักทองสดขายได้ 14 เหรียญ แต่ทำเป็นแกงขายได้ 40 เหรียญ นี่คือการแปรรูปเพิ่มมูลค่า"},
-  sunseed:{name:"เมล็ดทานตะวันอบ", ic:"🌻", need:{sunflower:2}, en:10, price:36, tip:"เก็บไว้กินได้นาน เป็นอาหารสำรองยามจำเป็น (มีภูมิคุ้มกัน)"},
-  goldcake:{name:"เค้กแครอททอง", ic:"🍰", need:{gold:1,carrot:2}, en:50, price:120, tip:"ของพิเศษทำนาน ๆ ครั้ง ใช้ของมีค่าอย่างมีเหตุผล"}
+  tomjuice:{name:"น้ำมะเขือเทศคั้นสด", ic:"🥤", need:{tomato:2}, en:12, price:16, say:"ผิวสดใส ไม่เป็นหวัดง่าย เพราะมะเขือเทศมีวิตามินซีและไลโคปีน", tip:"ทำเครื่องดื่มเองจากผักในสวน ไม่ต้องซื้อน้ำหวาน ดีต่อสุขภาพและประหยัด"},
+  cornboil:{name:"ข้าวโพดต้ม", ic:"🌽", need:{corn:2}, en:15, price:22, say:"มีแรงเล่นทั้งวันและขับถ่ายดี เพราะข้าวโพดให้พลังงานและมีใยอาหาร", tip:"ของว่างง่าย ๆ จากผลผลิตของเรา ทำพอกินพอดี ไม่เหลือทิ้ง"},
+  somtam:{name:"ส้มตำแครอท", ic:"🥗", need:{carrot:3,tomato:1}, en:20, price:26, say:"สายตาดี มองเห็นชัด เพราะแครอทมีเบต้าแคโรทีนที่ร่างกายเปลี่ยนเป็นวิตามินเอ", tip:"ผักหลายชนิดรวมกันเป็นอาหารครบหมู่ ใช้ของที่มีให้คุ้มค่า"},
+  stirfry:{name:"ผัดผักรวมมิตร", ic:"🥘", need:{carrot:1,corn:1,tomato:1}, en:28, price:32, say:"ร่างกายแข็งแรงและขับถ่ายดี เพราะได้วิตามินกับใยอาหารจากผักหลายชนิด", tip:"ปลูกผักหลายอย่างไว้ ทำอาหารได้หลากหลาย ไม่ต้องพึ่งตลาดอย่างเดียว"},
+  pumpkinsoup:{name:"แกงจืดฟักทอง", ic:"🍲", need:{pumpkin:1,carrot:1}, en:30, price:40, say:"สายตาและผิวดี เพราะฟักทองมีวิตามินเอสูง แถมย่อยง่ายด้วย", tip:"ฟักทองสดขายได้ 14 เหรียญ แต่ทำเป็นแกงขายได้ 40 เหรียญ นี่คือการแปรรูปเพิ่มมูลค่า"},
+  sunseed:{name:"เมล็ดทานตะวันอบ", ic:"🌻", need:{sunflower:2}, en:10, price:36, say:"ร่างกายเติบโตแข็งแรง เพราะเมล็ดทานตะวันมีโปรตีนและวิตามินอี", tip:"เก็บไว้กินได้นาน เป็นอาหารสำรองยามจำเป็น (มีภูมิคุ้มกัน)"},
+  goldcake:{name:"เค้กแครอททอง", ic:"🍰", need:{gold:1,carrot:2}, en:50, price:120, say:"สายตาดี เพราะแครอทมีวิตามินเอ แต่ขนมหวานต้องกินพอประมาณนะ", tip:"ของพิเศษทำนาน ๆ ครั้ง ใช้ของมีค่าอย่างมีเหตุผล"}
 };
 let inside = false;
 const inScene = new THREE.Scene(); inScene.background = lin("#cfe8fb").clone();
@@ -1579,28 +1589,109 @@ function openKitchen(){
   $("kcList").querySelectorAll("[data-cook]").forEach(b=>b.addEventListener("click",()=>cook(b.dataset.cook)));
   openM("mKitchen");
 }
+/* ---------- ภาพอาหาร (วาดด้วยโค้ด) ---------- */
+function drawDish(k, cv){
+  const g=cv.getContext("2d"), W=cv.width, H=cv.height;
+  g.clearRect(0,0,W,H);
+  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,"#fff6e6"); bg.addColorStop(1,"#f3dcb4"); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  g.fillStyle="#e0b98a"; g.fillRect(0,H*.72,W,H*.28); g.fillStyle="rgba(0,0,0,.06)"; for(let i=0;i<6;i++) g.fillRect(0,H*.72+i*16,W,2);
+  const ell=(x,y,rx,ry,c)=>{ g.fillStyle=c; g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.fill(); };
+  const plate=(cx,cy,r)=>{ ell(cx,cy+10,r+6,r*.36+6,"rgba(80,50,20,.18)"); ell(cx,cy,r,r*.36,"#ffffff"); ell(cx,cy,r*.72,r*.25,"#f1ede6"); };
+  const steam=(x,y)=>{ g.strokeStyle="rgba(255,255,255,.85)"; g.lineWidth=5; g.lineCap="round"; for(let i=0;i<3;i++){ g.beginPath(); const sx=x+(i-1)*26; g.moveTo(sx,y); g.bezierCurveTo(sx-14,y-25,sx+14,y-45,sx,y-70); g.stroke(); } };
+  const R=(a,b)=>a+Math.random()*(b-a), cx=W/2, cy=H*.62;
+  switch(k){
+    case "tomjuice": {
+      ell(cx,cy+60,70,16,"rgba(80,50,20,.18)");
+      g.fillStyle="rgba(220,240,255,.6)"; g.beginPath(); g.moveTo(cx-55,cy-110); g.lineTo(cx+55,cy-110); g.lineTo(cx+42,cy+55); g.lineTo(cx-42,cy+55); g.closePath(); g.fill();
+      const jg=g.createLinearGradient(0,cy-80,0,cy+55); jg.addColorStop(0,"#ff5a3c"); jg.addColorStop(1,"#c81e1e"); g.fillStyle=jg;
+      g.beginPath(); g.moveTo(cx-52,cy-80); g.lineTo(cx+52,cy-80); g.lineTo(cx+42,cy+52); g.lineTo(cx-42,cy+52); g.closePath(); g.fill();
+      g.fillStyle="rgba(255,255,255,.35)"; g.fillRect(cx-40,cy-70,10,110);
+      g.strokeStyle="#2fae8c"; g.lineWidth=9; g.beginPath(); g.moveTo(cx+18,cy-40); g.lineTo(cx+48,cy-150); g.stroke();
+      ell(cx-56,cy-104,26,26,"#e5322b"); ell(cx-56,cy-104,18,18,"#ff7b62"); g.fillStyle="#fff3"; for(let i=0;i<6;i++){ ell(cx-56+Math.cos(i)*9,cy-104+Math.sin(i)*9,3,4,"#ffd0c0"); }
+      break; }
+    case "cornboil": {
+      plate(cx,cy,150);
+      for(const [ox,rot] of [[-50,-.25],[50,.2]]){ g.save(); g.translate(cx+ox,cy-8); g.rotate(rot);
+        g.fillStyle="#f6c624"; g.beginPath(); g.ellipse(0,0,36,86,0,0,7); g.fill();
+        for(let y=-76;y<76;y+=11) for(let x=-28;x<=28;x+=11){ if(x*x/1300+y*y/7400>1) continue; ell(x,y,4.6,4.4,"#ffde55"); }
+        g.fillStyle="#8cbf4a"; g.beginPath(); g.moveTo(-20,70); g.quadraticCurveTo(-46,110,-10,118); g.quadraticCurveTo(0,96,8,72); g.fill(); g.restore(); }
+      ell(cx,cy+30,26,10,"#fff2a8"); steam(cx,cy-90); break; }
+    case "somtam": {
+      plate(cx,cy,155);
+      g.lineCap="round"; for(let i=0;i<140;i++){ g.strokeStyle=Math.random()<.8?"#ff8a1f":"#ffb066"; g.lineWidth=R(3,5); const x=cx+R(-95,95), y=cy+R(-28,22); g.beginPath(); g.moveTo(x,y); g.lineTo(x+R(-26,26),y+R(-6,6)); g.stroke(); }
+      for(let i=0;i<5;i++){ const x=cx+R(-80,80), y=cy+R(-22,14); g.fillStyle="#e5322b"; g.beginPath(); g.moveTo(x,y); g.arc(x,y,18,Math.PI,0); g.fill(); ell(x,y-5,8,4,"#ff9a80"); }
+      for(let i=0;i<6;i++) ell(cx+R(-90,90),cy+R(-25,20),9,4,"#3f9a36");
+      ell(cx+110,cy-10,22,16,"#8cd14a"); ell(cx+110,cy-10,15,10,"#c8ef8a"); break; }
+    case "stirfry": {
+      plate(cx,cy,155);
+      for(let i=0;i<14;i++){ const x=cx+R(-95,95), y=cy+R(-28,20); ell(x,y,13,6,"#ff8a1f"); ell(x,y,6,3,"#ffb066"); }
+      for(let i=0;i<40;i++) ell(cx+R(-95,95),cy+R(-28,22),5,5,"#ffd23f");
+      for(let i=0;i<8;i++){ const x=cx+R(-85,85), y=cy+R(-24,18); g.fillStyle="#e5322b"; g.fillRect(x-9,y-7,18,14); }
+      for(let i=0;i<10;i++){ g.strokeStyle="#3f9a36"; g.lineWidth=6; const x=cx+R(-90,90), y=cy+R(-26,20); g.beginPath(); g.moveTo(x,y); g.lineTo(x+R(-22,22),y+R(-5,5)); g.stroke(); }
+      g.fillStyle="rgba(255,255,255,.35)"; for(let i=0;i<12;i++) ell(cx+R(-90,90),cy+R(-26,18),3,2,"#fff8");
+      steam(cx,cy-60); break; }
+    case "pumpkinsoup": {
+      ell(cx,cy+40,150,30,"rgba(80,50,20,.18)");
+      g.fillStyle="#ffffff"; g.beginPath(); g.ellipse(cx,cy-20,135,40,0,0,Math.PI); g.lineTo(cx-135,cy-20); g.bezierCurveTo(cx-130,cy+70,cx+130,cy+70,cx+135,cy-20); g.fill();
+      ell(cx,cy-20,135,40,"#e9e4da"); ell(cx,cy-20,122,33,"#f4d26a");
+      for(let i=0;i<9;i++){ const x=cx+R(-95,95), y=cy-20+R(-18,18); g.fillStyle="#f08a24"; g.fillRect(x-12,y-9,24,18); g.fillStyle="#ffb35c"; g.fillRect(x-12,y-9,24,5); }
+      for(let i=0;i<6;i++){ const x=cx+R(-90,90), y=cy-20+R(-16,16); ell(x,y,10,5,"#ff7a1a"); }
+      for(let i=0;i<14;i++) ell(cx+R(-95,95),cy-20+R(-20,20),4,2,"#4fae3d");
+      g.strokeStyle="#c8a06a"; g.lineWidth=12; g.lineCap="round"; g.beginPath(); g.moveTo(cx+70,cy-30); g.lineTo(cx+150,cy-120); g.stroke(); ell(cx+62,cy-24,20,10,"#c8a06a");
+      steam(cx-20,cy-70); break; }
+    case "sunseed": {
+      ell(cx,cy+30,120,24,"rgba(80,50,20,.18)");
+      g.fillStyle="#c97b3c"; g.beginPath(); g.ellipse(cx,cy-10,110,34,0,0,Math.PI); g.bezierCurveTo(cx-105,cy+60,cx+105,cy+60,cx+110,cy-10); g.fill();
+      ell(cx,cy-10,110,34,"#a8622c");
+      for(let i=0;i<70;i++){ const x=cx+R(-92,92), y=cy-14+R(-24,18); g.save(); g.translate(x,y); g.rotate(R(0,6.28)); g.fillStyle="#3a3a3a"; g.beginPath(); g.ellipse(0,0,10,5,0,0,7); g.fill(); g.strokeStyle="#e9e4da"; g.lineWidth=1.5; g.beginPath(); g.moveTo(-8,0); g.lineTo(8,0); g.stroke(); g.restore(); }
+      g.save(); g.translate(cx+140,cy-90); for(let i=0;i<12;i++){ g.rotate(Math.PI/6); ell(0,-26,9,18,"#ffc61a"); } ell(0,0,16,16,"#6b3e14"); g.restore(); break; }
+    case "goldcake": {
+      plate(cx,cy+10,150);
+      g.fillStyle="#e8b46c"; g.beginPath(); g.moveTo(cx-100,cy+10); g.lineTo(cx+90,cy-10); g.lineTo(cx+90,cy-90); g.lineTo(cx-100,cy-70); g.closePath(); g.fill();
+      for(const y of [-45,-20]){ g.fillStyle="#fff8ec"; g.beginPath(); g.moveTo(cx-100,cy+y); g.lineTo(cx+90,cy+y-20); g.lineTo(cx+90,cy+y-13); g.lineTo(cx-100,cy+y+7); g.fill(); }
+      g.fillStyle="#fffaf0"; g.beginPath(); g.moveTo(cx-100,cy-70); g.lineTo(cx+90,cy-90); g.lineTo(cx+60,cy-118); g.lineTo(cx-120,cy-96); g.closePath(); g.fill();
+      g.fillStyle="#ffcf3f"; g.save(); g.translate(cx-10,cy-112); g.rotate(.5); g.beginPath(); g.moveTo(0,-30); g.lineTo(9,0); g.lineTo(-9,0); g.fill(); g.fillStyle="#4fae3d"; g.fillRect(-3,-44,6,14); g.restore();
+      g.fillStyle="#fff59a"; for(let i=0;i<8;i++){ const x=cx+R(-150,150), y=cy+R(-150,-60); g.beginPath(); g.moveTo(x,y-9); g.lineTo(x+3,y); g.lineTo(x,y+9); g.lineTo(x-3,y); g.fill(); g.beginPath(); g.moveTo(x-9,y); g.lineTo(x,y+3); g.lineTo(x+9,y); g.lineTo(x,y-3); g.fill(); }
+      break; }
+  }
+}
+let bubbleT = 0;
+function say(text, sec=6){ const b=$("bubble"); b.textContent=text; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); bubbleT=sec; }
+function showDish(k, fromCook){
+  const m=MENUS[k]; drawDish(k,$("dsCanvas"));
+  $("dsTitle").textContent = fromCook ? `${m.name} เสร็จแล้ว!` : m.name;
+  $("dsInfo").textContent = `กินได้พลัง +${m.en} · ขายได้ ${m.price} เหรียญ · มีในตู้ ${state.food[k]||0} จาน`;
+  $("dsRow").innerHTML = `<button class="btn green" id="dsEat">กินเลย</button><button class="btn coinb" id="dsSell">ขาย ${m.price} เหรียญ</button><button class="btn" id="dsKeep">เก็บไว้ในตู้</button>`;
+  $("dsEat").onclick = ()=>{ closeM("mDish"); eat(k,true); };
+  $("dsSell").onclick = ()=>{ if(!state.food[k]) return; state.food[k]--; state.coins+=m.price; sfx("coin"); toast(`ขาย${m.name} ได้ ${m.price} เหรียญ`); renderHud(); save(); closeM("mDish"); };
+  $("dsKeep").onclick = ()=>{ closeM("mDish"); toast(`เก็บ${m.name}ไว้ในตู้กับข้าวแล้ว`); };
+  openM("mDish");
+}
 let steamT = 0;
 function cook(k){
   const m=MENUS[k]; if(!Object.entries(m.need).every(([c,n])=>(state.crops[c]||0)>=n)) return;
   Object.entries(m.need).forEach(([c,n])=>state.crops[c]-=n);
   state.food[k]=(state.food[k]||0)+1; useEnergy(1); sfx("cook"); steamT=3; wolfJump=1;
-  toast(`ทำ${m.name}เสร็จแล้ว! เก็บไว้ในตู้กับข้าว`); renderHud(); save(); openKitchen();
+  renderHud(); save(); setTimeout(()=>showDish(k,true),250);
 }
 function openPantry(){
   const have = Object.keys(MENUS).filter(k=>state.food[k]>0);
   $("ptInfo").textContent = `พลังงาน ${Math.round(state.energy)}/100 · ประหยัดค่าอาหารไปแล้ว ${state.saved} เหรียญ (กินอาหารที่ทำเองแทนการซื้อ)`;
   $("ptList").innerHTML = have.length ? have.map(k=>{ const m=MENUS[k];
     return `<div class="menu"><div class="ic">${m.ic}</div><div><b>${m.name}</b> ×${state.food[k]}<small>กินได้พลัง +${m.en} · หรือนำไปขายที่ตลาดได้ ${m.price} เหรียญ</small></div>
-      <button class="btn green" data-eat="${k}">กิน</button></div>`; }).join("")
+      <div class="bt" style="display:flex;gap:6px"><button class="btn" data-view="${k}">ดู</button><button class="btn green" data-eat="${k}">กิน</button></div></div>`; }).join("")
     : `<p class="note" style="margin:0">ตู้ว่างเปล่า ไปที่ครัวเพื่อทำอาหารจากผักที่ปลูกเองนะ</p>`;
   $("ptList").querySelectorAll("[data-eat]").forEach(b=>b.addEventListener("click",()=>eat(b.dataset.eat)));
+  $("ptList").querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showDish(b.dataset.view)));
   openM("mPantry");
 }
-function eat(k){
+function eat(k, fromDish){
   const m=MENUS[k]; if(!state.food[k]) return;
-  if(state.energy>=100){ toast("อิ่มแล้ว! กินพอประมาณ เก็บไว้กินทีหลังหรือนำไปขายดีกว่า"); return; }
+  if(state.energy>=100){ say("อิ่มแล้ว! กินพอประมาณดีกว่า เก็บไว้กินทีหลังหรือนำไปขายนะ"); if(fromDish) toast(`เก็บ${m.name}ไว้ในตู้กับข้าวแล้ว`); return; }
   state.food[k]--; state.energy=Math.min(100,state.energy+m.en); state.saved+=m.price; sfx("eat"); wolfJump=1;
-  toast(`อร่อย! พลัง +${m.en} · ประหยัดค่าอาหาร ${m.price} เหรียญ`); renderHud(); save(); openPantry();
+  document.querySelectorAll(".modal.on").forEach(x=>x.id!=="mLogin"&&x.classList.remove("on"));
+  say(`อร่อยจังเลย! กินผักแล้วทำให้${m.say}`, 8);
+  toast(`พลัง +${m.en} · ประหยัดค่าอาหาร ${m.price} เหรียญ`); renderHud(); save();
 }
 $("slYes").addEventListener("click",()=>{ closeM("mSleep"); sfx("sleep");
   fadeDo("Zzz… หลับฝันดี", ()=>{
@@ -1744,6 +1835,8 @@ function animate(){
   acc+=dt; if(acc>1){ acc=0; if(state && ENV.rain>.3) state.plots.forEach(p=>{ if(p) p.t -= 600*ENV.rain*acc0; }); refreshPlots(); }
   if(state && !perf.done){ perf.f++; perf.t+=dt; if(perf.t>4){ perf.done=true; const fps=perf.f/perf.t;
     if(fps<38){ grassMeshes.forEach(g=>g.count=Math.floor(g.userData.full*.55)); renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)); resize(); } } }
+  if(bubbleT>0){ bubbleT-=dt; wolf.getWorldPosition(_v); _v.y+=2.3; _v.project(camera); const b=$("bubble"), bw=b.offsetWidth, bh=b.offsetHeight, narrow=innerWidth<=820, rightPad=narrow?96:10, topPad=narrow?165:12;
+    b.style.left=Math.max(bw/2+8,Math.min(innerWidth-bw/2-rightPad,(_v.x+1)/2*innerWidth))+"px"; b.style.top=Math.max(bh+topPad,(1-_v.y)/2*innerHeight)+"px"; if(bubbleT<=0) b.classList.remove("on"); }
   if(steamT>0){ steamT-=dt; } steam.forEach(st=>{ st.userData.t=(st.userData.t+dt*.5)%1; const k=st.userData.t; st.position.set(-.65+Math.sin(k*9+st.id)*.06,1.3+k*.9,0); st.scale.setScalar(.6+k*1.4); st.material.opacity = steamT>0 ? (1-k)*.45 : 0; });
   renderer.render(inside?inScene:scene,camera);
 }
