@@ -160,7 +160,7 @@ button.item:hover{border-color:var(--accent)}
 <div class="hud" id="joy" aria-label="จอยบังคับน้องหมาป่า"><div id="knob"></div></div>
 <div class="hud pill" id="keys">เดิน: W A S D หรือลูกศร · ทำงาน: E หรือ Space · หมุนกล้อง: ลากเมาส์</div>
 <div class="hud" id="right">
-  <div id="cams"><button class="btn" id="cIn" aria-label="ซูมเข้า">+</button><button class="btn" id="cOut" aria-label="ซูมออก">−</button><button class="btn wide" id="cReset">มุมเดิม</button><button class="btn" id="cMusic" aria-label="เปิดปิดเพลง">♪</button><button class="btn" id="cSfx" aria-label="เปิดปิดเสียงเอฟเฟกต์">🔈</button></div>
+  <div id="cams"><button class="btn" id="cIn" aria-label="ซูมเข้า">+</button><button class="btn" id="cOut" aria-label="ซูมออก">−</button><button class="btn wide" id="cReset">มุมเดิม</button><button class="btn" id="cMusic" aria-label="เปิดปิดเพลง">♪</button><button class="btn" id="cSfx" aria-label="เปิดปิดเสียงเอฟเฟกต์">🔈</button><button class="btn" id="cVoice" aria-label="เปิดปิดเสียงพูด">🗣</button></div>
   <button id="act" disabled>เดินไปที่แปลง</button>
 </div>
 
@@ -200,6 +200,8 @@ button.item:hover{border-color:var(--accent)}
   <div class="bigcoin"><i class="coin"></i><span id="mkCoins">0</span> เหรียญ</div>
   <h3>ขายผลผลิต</h3>
   <div id="mkSell"></div>
+  <h3>ซื้อลูกปลานิลไปเลี้ยงในบ่อ</h3>
+  <div class="sell"><div class="ic">🐟</div><div><b>ลูกปลานิล</b><small>ตัวละ 8 เหรียญ · เลี้ยงในบ่อจนโต แล้วจับมาทำอาหารหรือขาย</small></div><div class="bt"><button class="btn" id="buyFry1">ซื้อ 1</button><button class="btn coinb" id="buyFry3">ซื้อ 3</button></div></div>
   <h3>ขายอาหารที่ทำเอง</h3>
   <div id="mkFood"></div>
   <h3>ซื้อที่ดินขยายฟาร์ม</h3>
@@ -225,6 +227,15 @@ button.item:hover{border-color:var(--accent)}
   <canvas id="dsCanvas" width="480" height="340" style="width:100%;max-width:360px;border-radius:18px;background:#fff6e6"></canvas>
   <p class="sub" id="dsInfo" style="margin-top:8px"></p>
   <div class="row" id="dsRow"></div>
+</div></div>
+<div class="modal" id="mPond"><div class="card">
+  <h2>บ่อเลี้ยงปลา</h2>
+  <p class="sub" id="pdInfo"></p>
+  <div class="row" id="pdRow" style="flex-direction:column"></div>
+</div></div>
+<div class="modal" id="mDecor"><div class="card">
+  <h2 id="dcTitle">ของแต่งสวน</h2>
+  <div class="row" id="dcRow" style="flex-direction:column"></div>
 </div></div>
 <div class="modal" id="mPantry"><div class="card">
   <h2>ตู้กับข้าว</h2>
@@ -286,7 +297,9 @@ const CROPS = {
   corn:     {name:"ข้าวโพด",   ic:"🌽", grow:60,  pts:12, yield:3, price:7},
   pumpkin:  {name:"ฟักทอง",    ic:"🎃", grow:90,  pts:18, yield:2, price:14},
   sunflower:{name:"ทานตะวัน",  ic:"🌻", grow:120, pts:25, yield:3, price:12},
-  gold:     {name:"แครอททอง",  ic:"✨", grow:150, pts:50, yield:1, price:60}
+  gold:     {name:"แครอททอง",  ic:"✨", grow:150, pts:50, yield:1, price:60},
+  fish:     {name:"ปลานิล",    ic:"🐟", grow:0, pts:0, yield:0, price:18, noPlant:true},
+  honey:    {name:"น้ำผึ้ง",    ic:"🍯", grow:0, pts:0, yield:0, price:15, noPlant:true}
 };
 const DECOR = {
   flowers:{name:"แปลงดอกไม้",ic:"🌷"}, fence:{name:"รั้วไม้",ic:"🪵"}, lamp:{name:"โคมไฟสวน",ic:"🏮"},
@@ -319,14 +332,14 @@ const owned = i => BASE_PLOTS.includes(i) || state.lots.includes(lotOf(i)?.id);
 let QBANK = window.DEFAULT_QUESTIONS || [];
 let player = null, state = null, deck = [], pendingAnswers = [];
 const fresh = () => ({v:2,score:0,coins:0,correct:0,total:0,golden:0,questIdx:0,questProg:0,
-  seeds:{carrot:2},crops:{},food:{},energy:100,saved:0,decor:[],placed:[],decorBag:{},lots:[],plots:Array(22).fill(null),updated:0});
+  seeds:{carrot:2},crops:{},food:{},energy:100,saved:0,fry:0,pond:[],honeyDay:-99,decor:[],placed:[],decorBag:{},lots:[],plots:Array(22).fill(null),updated:0});
 function migrate(s){
   const st = Object.assign(fresh(), s||{});
   st.crops = st.crops||{}; st.lots = st.lots||[]; st.coins = st.coins||0;
   if(!st.v || st.v<2){ const old = st.plots||[]; st.plots = Array(22).fill(null);
     old.forEach((p,i)=>{ if(p && i<9) st.plots[Math.floor(i/3)*4 + i%3] = p; }); st.v = 2; }
   while(st.plots.length<22) st.plots.push(null);
-  st.food = st.food||{}; if(typeof st.energy!=="number") st.energy=100; st.saved = st.saved||0;
+  st.food = st.food||{}; if(typeof st.energy!=="number") st.energy=100; st.saved = st.saved||0; st.fry = st.fry||0; st.pond = st.pond||[]; if(st.honeyDay===undefined) st.honeyDay=-99;
   if(!st.v3){ st.placed = st.placed||[]; st.decorBag = st.decorBag||{};
     (st.decor||[]).forEach((id,i)=>{ if(i<DECOR_SPOTS.length){ const [x,z]=DECOR_SPOTS[i]; st.placed.push({id,x,z,r:Math.atan2(-x,-z)}); } else st.decorBag[id]=(st.decorBag[id]||0)+1; });
     st.decor=[]; st.v3=true; }
@@ -596,7 +609,7 @@ const waterNormal = (()=>{ const S=256, c=document.createElement("canvas"); c.wi
   for(let y=0;y<S;y++) for(let x=0;x<S;x++){ const dx=H[y*S+(x+1)%S]-H[y*S+(x+S-1)%S], dy=H[((y+1)%S)*S+x]-H[((y+S-1)%S)*S+x];
     const nx=-dx*.9, ny=-dy*.9, nz=1, l=Math.hypot(nx,ny,nz), i=(y*S+x)*4; img.data[i]=(nx/l*.5+.5)*255; img.data[i+1]=(ny/l*.5+.5)*255; img.data[i+2]=(nz/l*.5+.5)*255; img.data[i+3]=255; }
   g.putImageData(img,0,0); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(6,6); return t; })();
-const water = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({color:lin("#3389c6"),roughness:.12,metalness:0,transparent:true,opacity:.9,normalMap:waterNormal,normalScale:new THREE.Vector2(.3,.3)}));
+const water = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({color:lin("#3389c6"),roughness:.12,metalness:0,transparent:true,opacity:.78,normalMap:waterNormal,normalScale:new THREE.Vector2(.3,.3)}));
 function waterNormal2Off(t){ water.material.normalScale.set(.22,.22); }
 const ripples = [];
 for(let i=0;i<5;i++){ const r=new THREE.Mesh(new THREE.RingGeometry(.2,.24,32).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
@@ -909,7 +922,7 @@ function decorModel(id){
   switch(id){
     case "flowers": g.add(mesh(G.cyl(.7,.75,.16,24),WM.wood,0,.08,0)); g.add(mesh(G.cyl(.64,.64,.02,24),WM.soil,0,.17,0,false)); for(let i=0;i<14;i++){const a=i*.9,r=i%2?.45:.2; flower(Math.cos(a)*r,Math.sin(a)*r,pick(["#ff6fa5","#ffe066","#b38cff","#ffffff","#ff8a3c"]));} break;
     case "fence": for(let i=0;i<5;i++) g.add(mesh(G.box(.1,.65,.1),WM.wood,i*.42-.84,.32,0)); for(const y of [.2,.48]) g.add(mesh(G.box(1.9,.08,.06),WM.wood,0,y,0)); break;
-    case "lamp": g.add(mesh(G.cyl(.05,.08,1.4,8),"#3d3d46",0,.7,0)); g.add(new THREE.Mesh(G.sph(.16,14),new THREE.MeshStandardMaterial({color:lin("#fff2b0"),emissive:lin("#ffc94d"),emissiveIntensity:1.6})).translateY(1.48)); g.add(mesh(G.cone(.24,.2,6),"#3d3d46",0,1.68,0)); break;
+    case "lamp": g.add(mesh(G.cyl(.05,.08,1.4,8),"#3d3d46",0,.7,0)); { const bulb=new THREE.Mesh(G.sph(.16,14),new THREE.MeshStandardMaterial({color:lin("#fff2b0"),emissive:lin("#ffc94d"),emissiveIntensity:1.6})); bulb.position.y=1.48; bulb.userData.bulb=true; g.add(bulb); } g.add(mesh(G.cone(.24,.2,6),"#3d3d46",0,1.68,0)); break;
     case "mushroom": g.add(mesh(G.cyl(.15,.2,.55,14),"#fff4e0",0,.27,0)); g.add(mesh(G.sph(.45,20),mat("#e5483b",{roughness:.5}),0,.58,0).sc(1,.55,1)); for(let i=0;i<6;i++){const a=i*1.05; g.add(mesh(G.sph(.06,8),"#ffffff",Math.cos(a)*.3,.74,Math.sin(a)*.3,false));} break;
     case "bench": g.add(mesh(G.box(1.1,.08,.4),WM.wood,0,.4,0)); g.add(mesh(G.box(1.1,.3,.06),WM.wood,0,.62,-.18)); for(const x of [-.45,.45]) g.add(mesh(G.box(.08,.4,.36),"#4a3a30",x,.2,0)); break;
     case "pinktree": g.add(tree(1.05,"#ffb3d1","#ffffff")); break;
@@ -927,7 +940,7 @@ function refreshDecor(){
   if(!state) return;
   state.placed.forEach((d,i)=>{
     if(!DECOR[d.id]) return;
-    const m = decorModel(d.id); m.position.set(d.x,0,d.z); m.rotation.y = d.r||0; m.userData.it = {type:"decor", idx:i, x:d.x, z:d.z, obj:m};
+    const m = decorModel(d.id); m.position.set(d.x,0,d.z); m.rotation.y = d.r||0; if(d.off) m.traverse(o=>{ if(o.userData.bulb){ o.material.emissiveIntensity=0; o.material.color.set(0x888877); } }); m.userData.it = {type:"decor", idx:i, x:d.x, z:d.z, obj:m};
     decorGroup.add(m); decorObst.push([d.x,d.z,.45]); const big = d.id==="pinktree"; blob(decorGroup,d.x,d.z,big?2.2:1.3,big?2.2:1.3,.33);
   });
 }
@@ -1039,7 +1052,7 @@ addEventListener("keyup",e=>{ if(KEYMAP[e.code]) input.keys.delete(KEYMAP[e.code
 addEventListener("blur",()=>input.keys.clear());
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-const clickables = [groundTop, stall, wolf, decorGroup, ...plots.map(p=>p.g)];
+const clickables = [groundTop, stall, wolf, decorGroup, pond, ...plots.map(p=>p.g)];
 function tap(x,y){
   if(!state) return;
   ndc.set(x/innerWidth*2-1, -(y/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
@@ -1055,17 +1068,20 @@ function tap(x,y){
     }
   }
 }
-const interactables = () => inside ? IN_ITEMS : [stallIt, doorIt, ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
+const interactables = () => swimming ? [swimExitIt] : inside ? IN_ITEMS : [stallIt, doorIt, pondIt, ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
 let near = null;
 function findNear(){
   let best=null, bd=1.05;
-  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:it.type==="door"?.6:inside?.7:1); if(d<bd){bd=d;best=it;} }
+  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:it.type==="door"?.6:it.type==="pond"?.5:it.type==="swimexit"?0:inside?.7:1); if(d<bd){bd=d;best=it;} }
   return best;
 }
 function actLabel(it){
   if(placing) return ["วางตรงนี้",true];
   if(!it) return ["เดินไปที่แปลง",false];
-  if(it.type==="decor") return ["ย้ายของ",true];
+  if(it.type==="decor") return [DECOR_USE[state.placed[it.idx]?.id] || "ดู/ย้าย",true];
+  if(it.type==="pond") return ["บ่อน้ำ",true];
+  if(it.type==="swimexit") return ["ขึ้นจาก\nน้ำ",true];
+  if(it.type==="chair") return ["นั่ง",true];
   if(it.type==="door") return ["เข้าบ้าน",true];
   if(it.type==="exit") return ["ออกจาก\nบ้าน",true];
   if(it.type==="bed") return ["นอนพัก",true];
@@ -1083,6 +1099,7 @@ function updateAct(){
   const [t,en] = actLabel(near), key=t+en;
   if(key!==lastLabel){ lastLabel=key; const b=$("act"); b.textContent=t; b.disabled=!en; b.classList.toggle("pulse", t==="เก็บผัก"); b.classList.toggle("buy", t.startsWith("ซื้อแปลง") || t==="วางตรงนี้"); }
   if(placing){ ring.visible=false; return; }
+  if(near && near.type==='swimexit'){ ring.visible=false; return; }
   if(near){ ring.visible=true; ring.position.x=near.x; ring.position.z=near.z; ring.scale.setScalar(near.type==="stall"?1.3:1); }
   else if(!goal || !goal.it) ring.visible=false;
 }
@@ -1091,7 +1108,10 @@ function doAction(it=near){
   if(placing) return placeHere();
   if(!it) return;
   if(it.type==="stall") return openMarket();
-  if(it.type==="decor") return pickUpDecor(it.idx);
+  if(it.type==="decor") return openDecor(it.idx);
+  if(it.type==="pond") return openPond();
+  if(it.type==="swimexit") return leaveWater();
+  if(it.type==="chair") return sitAt(it.seat[0],it.seat[1],it.rot,it.h);
   if(it.type==="door") return enterHouse();
   if(it.type==="exit") return exitHouse();
   if(it.type==="bed") return openM("mSleep");
@@ -1110,8 +1130,28 @@ function moveWolf(dt){
   let ix = input.jx, iy = -input.jy;
   if(input.keys.has("f")) iy+=1; if(input.keys.has("b")) iy-=1; if(input.keys.has("r")) ix+=1; if(input.keys.has("l")) ix-=1;
   const il = Math.hypot(ix,iy);
+  const u0 = wolf.userData;
+  if(sitting){
+    if(il>.3 && dt>0){ standUp(); }
+    else { wolf.position.y = sitting.h-.27; u0.legs.forEach(l=>l.rotation.x += (-1.45-l.rotation.x)*.25); u0.arms.forEach(a=>a.rotation.x += (-.3-a.rotation.x)*.2);
+      u0.body.position.y=0; u0.body.rotation.z=0; u0.head.rotation.y = Math.sin(timeU.value*.6)*.25; u0.tail.rotation.y = Math.sin(timeU.value*3)*.3;
+      wolfBlob.visible=false; regen(dt); return; }
+  }
+  if(swimming){
+    const t=timeU.value; let vx=0, vz=0;
+    if(il>.08){ const s=Math.min(1,il)/il; vx=(fx*iy+rx*ix)*s; vz=(fz*iy+rz*ix)*s; }
+    const sp=Math.hypot(vx,vz);
+    if(sp>.01){ let nx=wolf.position.x+vx*1.3*dt, nz=wolf.position.z+vz*1.3*dt; const dx=nx-POND[0], dz=nz-POND[1], d=Math.hypot(dx,dz); if(d>1.02){ nx=POND[0]+dx/d*1.02; nz=POND[1]+dz/d*1.02; }
+      wolf.position.x=nx; wolf.position.z=nz; const ang=Math.atan2(vx,vz); wolf.rotation.y += (((ang-wolf.rotation.y)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*6);
+      if(Math.random()<dt*2.5) sfx("splash"); }
+    wolf.position.y = -.5 + Math.sin(t*2)*.03;
+    u0.arms.forEach((a,i)=>a.rotation.x = Math.sin(t*(sp>.01?7:2.5)+i*Math.PI)*(sp>.01?1.1:.4));
+    u0.tail.rotation.y = Math.sin(t*4)*.4; wake.visible=true; wake.position.set(wolf.position.x-POND[0],.06,wolf.position.z-POND[1]); wake.scale.setScalar(1+Math.sin(t*3)*.08+(sp>.01?.25:0));
+    wolfBlob.visible=false; regen(dt*.8); return;
+  }
+  wolfBlob.visible = true;
   if(il>.08){ const s=Math.min(1,il)/il; mx=(fx*iy+rx*ix)*s; mz=(fz*iy+rz*ix)*s; }
-  else if(goal){ const dx=goal.x-wolf.position.x, dz=goal.z-wolf.position.z, d=Math.hypot(dx,dz), stopAt = goal.it ? (goal.it.type==="stall"?.5:.55) : .1;
+  else if(goal){ const dx=goal.x-wolf.position.x, dz=goal.z-wolf.position.z, d=Math.hypot(dx,dz), stopAt = goal.it ? (goal.it.type==="stall"?.5:goal.it.type==="pond"?1.95:goal.it.type==="door"?.75:.55) : .1;
     if(d<stopAt){ const it=goal.it; goal=null; if(it && it.type!=="decor" && (it.type!=="plot" || owned(it.i))){ near=it; doAction(it); } }
     else { mx=dx/d; mz=dz/d; } }
   const sp = Math.hypot(mx,mz);
@@ -1138,7 +1178,7 @@ function moveWolf(dt){
 }
 
 /* ---------- เสียง: เพลงประกอบ เสียงบรรยากาศ และเอฟเฟกต์ ---------- */
-const AU = {ctx:null, on:{music:true,sfx:true}};
+const AU = {ctx:null, on:{music:true,sfx:true,voice:true}};
 try{ Object.assign(AU.on, JSON.parse(localStorage.getItem("farm:audio")||"{}")); }catch(e){}
 const mtof = m => 440*Math.pow(2,(m-69)/12);
 function auInit(){
@@ -1162,7 +1202,7 @@ function auInit(){
     setMusic(AU.on.music, true);
   }catch(e){ AU.ctx=null; }
 }
-function saveAudio(){ try{ localStorage.setItem("farm:audio",JSON.stringify(AU.on)); }catch(e){} $("cMusic").classList.toggle("off",!AU.on.music); $("cSfx").classList.toggle("off",!AU.on.sfx); }
+function saveAudio(){ try{ localStorage.setItem("farm:audio",JSON.stringify(AU.on)); }catch(e){} $("cMusic").classList.toggle("off",!AU.on.music); $("cSfx").classList.toggle("off",!AU.on.sfx); $("cVoice").classList.toggle("off",!AU.on.voice); }
 function setMusic(on){ AU.on.music=on; if(AU.ctx) AU.music.gain.setTargetAtTime(on?.6:0, AU.ctx.currentTime, .5); saveAudio(); }
 function setSfx(on){ AU.on.sfx=on; if(AU.ctx) AU.sfx.gain.setTargetAtTime(on?.75:0, AU.ctx.currentTime, .05); saveAudio(); }
 function tone(dest, f, t, dur, o={}){
@@ -1237,6 +1277,7 @@ function sfx(n){
     case "cook": noiseHit(o,t,1.4,"bandpass",3200,.18,.7); noiseHit(o,t+.3,1.1,"bandpass",2600,.12,.7); tone(o,523,t+1.2,.4,{vol:.1,rev:.4}); tone(o,784,t+1.32,.5,{vol:.1,rev:.4}); break;
     case "eat": for(let i=0;i<3;i++){ noiseHit(o,t+i*.16,.07,"bandpass",900,.3,2); } tone(o,660,t+.55,.2,{vol:.12,to:990}); break;
     case "sleep": [784,659,523,392].forEach((f,i)=>tone(o,f,t+i*.3,.9,{vol:.1,rev:.6,type:"triangle"})); break;
+    case "splash": noiseHit(o,t,.35,"bandpass",rnd(900,1600),.25,.8); noiseHit(o,t+.05,.25,"highpass",3000,.08); break;
     case "door": tone(o,180,t,.35,{type:"sawtooth",vol:.03,to:120,cut:700}); noiseHit(o,t+.3,.12,"lowpass",300,.35); break;
     case "thunder": { const near=Math.random()<.5; if(near) noiseHit(o,t,.35,"highpass",1200,.35);
       const src=c.createBufferSource(), lp=c.createBiquadFilter(), g=c.createGain(); src.buffer=AU.noise; src.loop=true; lp.type="lowpass"; lp.frequency.setValueAtTime(near?260:150,t); lp.frequency.exponentialRampToValueAtTime(60,t+3.5);
@@ -1251,6 +1292,7 @@ document.addEventListener("visibilitychange", ()=>{ if(!AU.ctx) return; document
 saveAudio();
 $("cMusic").addEventListener("click",()=>{ auInit(); setMusic(!AU.on.music); });
 $("cSfx").addEventListener("click",()=>{ auInit(); setSfx(!AU.on.sfx); });
+$("cVoice").addEventListener("click",()=>{ AU.on.voice=!AU.on.voice; if(!AU.on.voice && window.speechSynthesis) speechSynthesis.cancel(); saveAudio(); if(AU.on.voice) say("สวัสดี! เราจะเล่าเรื่องสนุก ๆ ให้ฟังนะ"); });
 
 /* ---------- UI ช่วย ---------- */
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; $("toasts").appendChild(t); while($("toasts").children.length>3) $("toasts").firstChild.remove(); setTimeout(()=>t.remove(),2600); }
@@ -1306,7 +1348,7 @@ function plant(k){
   refreshPlots(); save();
 }
 const WOLF_LINES = ["วันนี้อากาศดีจังเลย!","ตอบคำถามให้ถูกนะ จะได้เมล็ดมาปลูก","เก็บผักไปขายที่ตลาดกันเถอะ","อยากได้ที่ดินเพิ่มจัง~","เก่งมากเลย!"];
-function petWolf(){ wolfJump=1; heart.visible=true; heart.userData.t=0; toast(pick(WOLF_LINES)); sfx("yip"); }
+
 
 /* ---------- ตลาด ---------- */
 function openMarket(){
@@ -1318,6 +1360,8 @@ function openMarket(){
     : `<p class="note" style="margin:0">ยังไม่มีผลผลิต ปลูกผักแล้วเก็บเกี่ยวก่อนนะ</p>`;
   $("mkSell").querySelectorAll("[data-sell]").forEach(b=>b.addEventListener("click",()=>{ sell(b.dataset.sell, b.dataset.n==="all"?state.crops[b.dataset.sell]:1); openMarket(); }));
   const sa=$("sellAll"); if(sa) sa.addEventListener("click",()=>{ Object.keys(CROPS).forEach(k=>state.crops[k]>0&&sell(k,state.crops[k],true)); sfx("coin"); openMarket(); });
+  const buyFry = n=>{ const c=n*8; if(state.coins<c){ sfx("nope"); toast(`ต้องมี ${c} เหรียญ`); return; } state.coins-=c; state.fry+=n; sfx("coin"); toast(`ซื้อลูกปลานิล ${n} ตัวแล้ว ไปปล่อยที่บ่อน้ำได้เลย`); renderHud(); save(); openMarket(); };
+  $("buyFry1").onclick=()=>buyFry(1); $("buyFry3").onclick=()=>buyFry(3);
   const foods = Object.keys(MENUS).filter(k=>state.food[k]>0);
   $("mkFood").innerHTML = foods.length ? foods.map(k=>`<div class="sell"><div class="ic">${MENUS[k].ic}</div><div><b>${MENUS[k].name}</b> ×${state.food[k]}<small>จานละ ${MENUS[k].price} เหรียญ</small></div>
     <div class="bt"><button class="btn coinb" data-food="${k}">ขาย 1</button></div></div>`).join("") : `<p class="note" style="margin:0">ยังไม่มีอาหาร เข้าบ้านไปทำอาหารจากผักที่ปลูกเองได้ แปรรูปแล้วขายได้ราคาดีกว่าขายผักสด</p>`;
@@ -1413,10 +1457,10 @@ $("bQuiz").addEventListener("click",startQuiz);
 
 /* ---------- กระเป๋า / อันดับ ---------- */
 $("bBag").addEventListener("click",()=>{
-  $("bagStats").textContent = `ตอบถูก ${state.correct} จาก ${state.total} ข้อ · เหรียญ ${state.coins} · คะแนนฟาร์ม ${state.score} · พลังงาน ${Math.round(state.energy)} · ประหยัดค่าอาหารได้ ${state.saved} เหรียญ`;
+  $("bagStats").textContent = `ตอบถูก ${state.correct} จาก ${state.total} ข้อ · เหรียญ ${state.coins} · คะแนนฟาร์ม ${state.score} · พลังงาน ${Math.round(state.energy)} · ประหยัดค่าอาหารได้ ${state.saved} เหรียญ · ลูกปลา ${state.fry} ตัว · ปลาในบ่อ ${state.pond.length} ตัว`;
   $("bagFood").innerHTML = Object.keys(MENUS).map(k=>`<div class="item ${state.food[k]?"":"dim"}"><div class="ic">${MENUS[k].ic}</div>${MENUS[k].name}<br><b>×${state.food[k]||0}</b></div>`).join("");
   $("bagCrops").innerHTML = Object.keys(CROPS).map(k=>`<div class="item ${state.crops[k]?"":"dim"}"><div class="ic">${CROPS[k].ic}</div>${CROPS[k].name}<br><b>×${state.crops[k]||0}</b></div>`).join("");
-  $("bagSeeds").innerHTML = Object.keys(CROPS).map(k=>`<div class="item ${state.seeds[k]?"":"dim"}"><div class="ic">${CROPS[k].ic}</div>เมล็ด${CROPS[k].name}<br><b>×${state.seeds[k]||0}</b></div>`).join("");
+  $("bagSeeds").innerHTML = Object.keys(CROPS).filter(k=>!CROPS[k].noPlant).map(k=>`<div class="item ${state.seeds[k]?"":"dim"}"><div class="ic">${CROPS[k].ic}</div>เมล็ด${CROPS[k].name}<br><b>×${state.seeds[k]||0}</b></div>`).join("");
   const onIsland={}; state.placed.forEach(d=>onIsland[d.id]=(onIsland[d.id]||0)+1);
   $("bagDecor").innerHTML = Object.keys(DECOR).map(k=>{ const inBag=state.decorBag[k]||0, on=onIsland[k]||0;
     return `<div class="item ${inBag||on?"":"dim"}"><div class="ic">${DECOR[k].ic}</div>${DECOR[k].name}<br><small>ในกระเป๋า ${inBag}${on?` · บนเกาะ ${on}`:""}</small>${inBag?`<button class="btn big" style="width:100%;margin-top:6px;min-height:38px;padding:4px" data-place="${k}">จัดวาง</button>`:""}</div>`; }).join("")
@@ -1465,7 +1509,7 @@ async function login(name,cls,no){
     try{ const r=await fetch(CFG.API_URL+"?action=load&id="+encodeURIComponent(player.id)); const d=await r.json(); if(d.state) remote=JSON.parse(d.state); }catch(e){} }
   state = migrate((remote && (!local || remote.updated>=local.updated)) ? remote : local);
   try{ localStorage.setItem("farm:last",JSON.stringify({name,cls,no})); }catch(e){}
-  closeM("mLogin"); buildDeck(); renderHud(); refreshPlots(); refreshDecor();
+  closeM("mLogin"); buildDeck(); renderHud(); refreshPlots(); refreshDecor(); refreshFish();
   if(nameTag) wolf.remove(nameTag);
   nameTag = textSprite(name,"rgba(255,250,240,.92)","#3b2716",320,96,42); nameTag.position.y=1.85; nameTag.scale.multiplyScalar(.85); wolf.add(nameTag);
   $("sync").textContent = CFG.API_URL ? "เชื่อม Sheet แล้ว" : "บันทึกในเครื่อง";
@@ -1489,6 +1533,7 @@ const MENUS = {
   stirfry:{name:"ผัดผักรวมมิตร", ic:"🥘", need:{carrot:1,corn:1,tomato:1}, en:28, price:32, say:"ร่างกายแข็งแรงและขับถ่ายดี เพราะได้วิตามินกับใยอาหารจากผักหลายชนิด", tip:"ปลูกผักหลายอย่างไว้ ทำอาหารได้หลากหลาย ไม่ต้องพึ่งตลาดอย่างเดียว"},
   pumpkinsoup:{name:"แกงจืดฟักทอง", ic:"🍲", need:{pumpkin:1,carrot:1}, en:30, price:40, say:"สายตาและผิวดี เพราะฟักทองมีวิตามินเอสูง แถมย่อยง่ายด้วย", tip:"ฟักทองสดขายได้ 14 เหรียญ แต่ทำเป็นแกงขายได้ 40 เหรียญ นี่คือการแปรรูปเพิ่มมูลค่า"},
   sunseed:{name:"เมล็ดทานตะวันอบ", ic:"🌻", need:{sunflower:2}, en:10, price:36, say:"ร่างกายเติบโตแข็งแรง เพราะเมล็ดทานตะวันมีโปรตีนและวิตามินอี", tip:"เก็บไว้กินได้นาน เป็นอาหารสำรองยามจำเป็น (มีภูมิคุ้มกัน)"},
+  fishsteam:{name:"ปลานิลนึ่งผัก", ic:"🐟", need:{fish:1,carrot:1,tomato:1}, en:35, price:45, say:"กล้ามเนื้อแข็งแรง เพราะปลามีโปรตีนสูงและย่อยง่าย", tip:"เลี้ยงปลาในบ่อของเราเอง มีอาหารโปรตีนกินโดยไม่ต้องซื้อ ตามแนวทฤษฎีใหม่"},
   goldcake:{name:"เค้กแครอททอง", ic:"🍰", need:{gold:1,carrot:2}, en:50, price:120, say:"สายตาดี เพราะแครอทมีวิตามินเอ แต่ขนมหวานต้องกินพอประมาณนะ", tip:"ของพิเศษทำนาน ๆ ครั้ง ใช้ของมีค่าอย่างมีเหตุผล"}
 };
 let inside = false;
@@ -1558,14 +1603,17 @@ const IN_ITEMS = [
   {type:"bed", x:-2.3, z:-.2, obj:bed},
   {type:"stove", x:1.6, z:-1.3, obj:kitchen},
   {type:"pantry", x:-2.4, z:.9, obj:pantry},
-  {type:"exit", x:0, z:RD-.45, obj:exitSign}
+  {type:"exit", x:0, z:RD-.45, obj:exitSign},
+  {type:"chair", x:.6, z:1.6, seat:[.6,1.3], rot:Math.PI, h:.47, obj:null},
+  {type:"chair", x:.6, z:-.9, seat:[.6,-.6], rot:0, h:.47, obj:null}
 ];
-IN_ITEMS.forEach(it=>it.obj.userData.it=it);
+IN_ITEMS.forEach(it=>it.obj && (it.obj.userData.it=it));
 const IN_OBST = [[-2.3,-1.4,.95],[-2.3,-.8,.75],[2.2,-2.05,.55],[1.5,-2.05,.55],[2.9,-2.05,.55],[-3,.9,.55],[-3,.4,.45],[-3,1.4,.45],[.6,.35,.75],[2.9,1.9,.35]];
 const inClick = [inRoom];
 const doorIt = {type:"door", x:-3.1, z:-1.95, obj:null};
 function fadeDo(text, fn, hold=700){ const f=$("fade"); f.textContent=text||""; f.classList.add("on"); setTimeout(()=>{ fn(); setTimeout(()=>f.classList.remove("on"),hold); },800); }
 function enterHouse(){
+  if(swimming) leaveWater(); if(sitting) standUp();
   if(placing){ toast("วางของก่อนเข้าบ้านนะ"); return; }
   sfx("door"); goal=null;
   fadeDo("", ()=>{ inside=true; inRoom.add(wolf); inRoom.add(wolfBlob); inRoom.add(ring);
@@ -1573,6 +1621,7 @@ function enterHouse(){
     toast(ENV.rain>.3 ? "หลบฝนในบ้านแล้ว เสียงฝนเบาลง" : "ยินดีต้อนรับกลับบ้าน!"); }, 300);
 }
 function exitHouse(){
+  if(sitting) standUp();
   sfx("door"); goal=null;
   fadeDo("", ()=>{ inside=false; world.add(wolf); world.add(wolfBlob); world.add(ring);
     wolf.position.set(-2.7,0,-1.4); wolf.rotation.y=.62; cam.tr=cam.r=cam.def; cam.az=.62+Math.PI; cam.pol=.95; cam.target.set(-2.3,.4,-1.2); lastLabel=""; }, 300);
@@ -1645,6 +1694,16 @@ function drawDish(k, cv){
       ell(cx,cy-10,110,34,"#a8622c");
       for(let i=0;i<70;i++){ const x=cx+R(-92,92), y=cy-14+R(-24,18); g.save(); g.translate(x,y); g.rotate(R(0,6.28)); g.fillStyle="#3a3a3a"; g.beginPath(); g.ellipse(0,0,10,5,0,0,7); g.fill(); g.strokeStyle="#e9e4da"; g.lineWidth=1.5; g.beginPath(); g.moveTo(-8,0); g.lineTo(8,0); g.stroke(); g.restore(); }
       g.save(); g.translate(cx+140,cy-90); for(let i=0;i<12;i++){ g.rotate(Math.PI/6); ell(0,-26,9,18,"#ffc61a"); } ell(0,0,16,16,"#6b3e14"); g.restore(); break; }
+    case "fishsteam": {
+      plate(cx,cy,160);
+      g.save(); g.translate(cx-10,cy-6); g.fillStyle="#b9c0c6"; g.beginPath(); g.ellipse(0,0,95,30,0,0,7); g.fill();
+      g.fillStyle="#9aa3ad"; g.beginPath(); g.moveTo(88,0); g.lineTo(130,-30); g.lineTo(130,30); g.closePath(); g.fill();
+      g.strokeStyle="#7d868f"; g.lineWidth=3; for(let i=-50;i<60;i+=18){ g.beginPath(); g.arc(i,0,22,-.9,.9); g.stroke(); }
+      ell(-70,-6,7,7,"#fff"); ell(-70,-6,4,4,"#222"); g.restore();
+      for(let i=0;i<8;i++) ell(cx+R(-110,100),cy+R(10,26),9,5,"#ff8a1f");
+      for(let i=0;i<5;i++){ const x=cx+R(-100,100), y=cy+R(-34,-20); g.fillStyle="#e5322b"; g.beginPath(); g.moveTo(x,y); g.arc(x,y,12,Math.PI,0); g.fill(); }
+      for(let i=0;i<10;i++){ g.strokeStyle="#4fae3d"; g.lineWidth=4; const x=cx+R(-90,80), y=cy+R(-20,10); g.beginPath(); g.moveTo(x,y); g.lineTo(x+R(-14,14),y+R(-4,4)); g.stroke(); }
+      steam(cx,cy-60); break; }
     case "goldcake": {
       plate(cx,cy+10,150);
       g.fillStyle="#e8b46c"; g.beginPath(); g.moveTo(cx-100,cy+10); g.lineTo(cx+90,cy-10); g.lineTo(cx+90,cy-90); g.lineTo(cx-100,cy-70); g.closePath(); g.fill();
@@ -1656,7 +1715,7 @@ function drawDish(k, cv){
   }
 }
 let bubbleT = 0;
-function say(text, sec=6){ const b=$("bubble"); b.textContent=text; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); bubbleT=sec; }
+function say(text, sec=6){ speak(text); const b=$("bubble"); b.textContent=text; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); bubbleT=sec; }
 function showDish(k, fromCook){
   const m=MENUS[k]; drawDish(k,$("dsCanvas"));
   $("dsTitle").textContent = fromCook ? `${m.name} เสร็จแล้ว!` : m.name;
@@ -1700,6 +1759,178 @@ $("slYes").addEventListener("click",()=>{ closeM("mSleep"); sfx("sleep");
     setWeather("clear",true); ENV.cloud=ENV.tc; ENV.rain=ENV.tr; refreshPlots(); renderHud(); save();
     setTimeout(()=>toast("อรุณสวัสดิ์! พลังงานเต็มแล้ว ผักในแปลงก็โตขึ้นด้วย"),900);
   }, 1300); });
+
+/* ---------- น้องหมาป่าเล่าความรู้ ---------- */
+const FACTS = {
+  farm:["พืชใช้แสงแดด น้ำ และแก๊สคาร์บอนไดออกไซด์สร้างอาหาร เรียกว่าการสังเคราะห์ด้วยแสง แล้วยังปล่อยออกซิเจนให้เราหายใจด้วยนะ",
+    "ไส้เดือนช่วยพรวนดินให้ร่วนซุย รากพืชจึงได้อากาศและน้ำมากขึ้น ไส้เดือนคือเพื่อนของชาวสวนเลยล่ะ",
+    "ปลูกพืชสลับชนิดกันไปเรื่อย ๆ ช่วยให้ดินไม่เสื่อม และลดโรคพืชด้วยนะ",
+    "เศษผักจากครัวเอาไปหมักทำปุ๋ยได้ ไม่ต้องซื้อปุ๋ย แถมช่วยลดขยะอีกด้วย",
+    "ส่วนของแครอทที่เรากินคือรากนะ เป็นรากที่สะสมอาหารไว้",
+    "ทานตะวันตอนยังเล็กจะหันดอกตามดวงอาทิตย์ พอโตเต็มที่ส่วนใหญ่จะหันไปทางทิศตะวันออก"],
+  suff:["หลักเศรษฐกิจพอเพียงมี 3 ห่วง คือ พอประมาณ มีเหตุผล มีภูมิคุ้มกัน และมี 2 เงื่อนไข คือ ความรู้ กับ คุณธรรม",
+    "ปลูกผักกินเอง ช่วยลดรายจ่าย เหลือก็แบ่งเพื่อนบ้านหรือนำไปขาย นี่แหละความพอเพียง",
+    "จดรายรับรายจ่ายทุกวัน จะได้รู้ว่าเงินไปไหน และเก็บออมได้มากขึ้น",
+    "ไม่ซื้อของตามเพื่อน ซื้อเฉพาะของที่จำเป็น เรียกว่าพอประมาณ"],
+  sci:["กลางวันกับกลางคืนเกิดจากโลกหมุนรอบตัวเอง ใช้เวลาประมาณ 24 ชั่วโมงต่อรอบ",
+    "น้ำแข็งลอยน้ำได้ เพราะน้ำแข็งมีความหนาแน่นน้อยกว่าน้ำ",
+    "รุ้งกินน้ำเกิดจากแสงแดดหักเหผ่านละอองน้ำ แสงสีขาวจึงแยกออกเป็นหลายสี",
+    "เสียงเดินทางในน้ำได้เร็วกว่าในอากาศ ปลาวาฬจึงส่งเสียงคุยกันได้ไกลมาก"],
+  comp:["อัลกอริทึมก็เหมือนสูตรทำอาหาร ต้องทำตามขั้นตอนเป็นลำดับ ถึงจะได้อาหารอร่อย",
+    "ถ้าผักโตแล้วให้เก็บ ถ้ายังไม่โตให้รอ แบบนี้คือคำสั่งเงื่อนไข ถ้า…แล้ว ในการเขียนโปรแกรมเลย",
+    "รดน้ำทุกแปลงซ้ำ ๆ แบบนี้ ในโปรแกรมเราใช้คำสั่งวนซ้ำ ไม่ต้องเขียนหลายรอบ",
+    "อย่าบอกรหัสผ่านกับใครนะ แม้แต่เพื่อนสนิท รหัสผ่านเหมือนกุญแจบ้านของเรา",
+    "ก่อนเชื่อหรือแชร์ข่าวในอินเทอร์เน็ต ต้องตรวจสอบแหล่งที่มาก่อนเสมอ"],
+  health:["กินผักผลไม้หลากสีทุกวัน ร่างกายจะได้วิตามินครบ",
+    "ดื่มน้ำสะอาดวันละประมาณ 8 แก้ว ช่วยให้ร่างกายสดชื่น",
+    "นอนหลับให้พอ ร่างกายจะได้ซ่อมแซมตัวเองและเติบโต"],
+  rain:["ฝนเกิดจากไอน้ำที่ลอยขึ้นไปควบแน่นเป็นเมฆ พอหยดน้ำรวมกันจนหนักก็ตกลงมาเป็นฝน",
+    "เราเห็นฟ้าแลบก่อนได้ยินเสียงฟ้าร้อง เพราะแสงเดินทางเร็วกว่าเสียงมากเลย",
+    "ฝนตกแบบนี้ ผักในแปลงได้น้ำฟรี ๆ เลย รองน้ำฝนเก็บไว้ใช้ก็ประหยัดน้ำได้นะ"],
+  night:["ดวงจันทร์ไม่มีแสงในตัวเอง ที่เห็นสว่างเพราะสะท้อนแสงจากดวงอาทิตย์",
+    "ดาวที่เห็นตอนกลางคืนส่วนใหญ่คือดวงอาทิตย์ที่อยู่ไกลมาก ๆ",
+    "หิ่งห้อยกะพริบแสงได้เพราะสารเคมีในตัวมัน ถ้าน้ำและอากาศสะอาด หิ่งห้อยถึงจะอยู่ได้"],
+  water:["ปลาหายใจด้วยเหงือก ดึงออกซิเจนที่ละลายอยู่ในน้ำมาใช้",
+    "บ่อน้ำในสวนช่วยเก็บน้ำไว้ใช้หน้าแล้ง และเลี้ยงปลาได้ด้วย คุ้มค่ามากเลย",
+    "ปลานิลโตเร็ว เลี้ยงง่าย เป็นแหล่งโปรตีนที่ดีของครอบครัว"]
+};
+const STORIES = [
+  ["เล่านิทานให้ฟังนะ… มดขยันเก็บอาหารไว้ตลอดหน้าร้อน ส่วนตั๊กแตนเอาแต่ร้องเพลงเล่น",
+   "พอถึงหน้าหนาว มดมีอาหารพอกิน แต่ตั๊กแตนหิวโซ ต้องมาขอมดกิน",
+   "นิทานเรื่องนี้สอนว่า เก็บออมไว้ยามจำเป็น คือการมีภูมิคุ้มกันนะ"],
+  ["รู้ไหม ในหลวงรัชกาลที่ 9 ทรงพระราชทานแนวคิดทฤษฎีใหม่ให้เกษตรกรไทย",
+   "คือแบ่งที่ดินเป็นสระน้ำ 30 ส่วน นาข้าว 30 ส่วน ปลูกผักผลไม้ 30 ส่วน และที่อยู่อาศัย 10 ส่วน",
+   "เกาะของเราก็มีบ่อน้ำ แปลงผัก และบ้าน เหมือนทฤษฎีใหม่เลยนะ"],
+  ["เคยสงสัยไหม ผึ้งตัวเล็ก ๆ สำคัญยังไง",
+   "ผึ้งบินจากดอกไปดอก พาละอองเรณูไปด้วย ช่วยให้ดอกไม้ผสมพันธุ์และติดผล",
+   "ถ้าไม่มีผึ้ง ผักผลไม้หลายอย่างจะออกผลน้อยลงมากเลย ต้องช่วยกันดูแลผึ้งนะ"],
+  ["หยดน้ำหยดหนึ่งเดินทางไกลมาก… เริ่มจากทะเล โดนแดดเผาจนระเหยเป็นไอ",
+   "ลอยขึ้นไปบนฟ้า ควบแน่นเป็นเมฆ แล้วตกลงมาเป็นฝน",
+   "ไหลลงแม่น้ำ กลับสู่ทะเลอีกครั้ง เรียกว่าวัฏจักรน้ำ วนไปไม่รู้จบเลย"],
+  ["เมื่อก่อนชาวบ้านคนหนึ่งปลูกพืชอย่างเดียวเต็มไร่ ปีไหนราคาตก ก็ขาดทุนหมดเลย",
+   "พอเปลี่ยนมาปลูกผักหลายอย่าง เลี้ยงปลา เลี้ยงผึ้ง ก็มีกินทุกวัน และมีรายได้หลายทาง",
+   "การไม่ฝากความหวังไว้ที่เดียว ก็เป็นภูมิคุ้มกันอย่างหนึ่งนะ"]
+];
+const DECOR_USE = {bench:"นั่ง/ย้าย", mailbox:"อ่าน\\nจดหมาย", beehive:"เก็บ\\nน้ำผึ้ง", lamp:"เปิด/ปิด\\nไฟ"};
+const DECOR_TALK = {
+  flowers:"ดอกไม้สีสดช่วยดึงดูดผึ้งและผีเสื้อให้มาผสมเกสร ผักในสวนจะติดผลดีขึ้น",
+  fence:"รั้วช่วยกันสัตว์มากินผักในแปลง และแบ่งพื้นที่ให้เป็นสัดส่วน",
+  mushroom:"เห็ดไม่ใช่พืชนะ เป็นเห็ดรา และห้ามเก็บเห็ดป่าที่ไม่รู้จักมากินเด็ดขาด อาจมีพิษ",
+  pinktree:"ต้นไม้ช่วยให้ร่มเงา ดูดซับแก๊สคาร์บอนไดออกไซด์ และปล่อยออกซิเจนออกมา",
+  windmill:"กังหันลมเปลี่ยนพลังงานลมเป็นพลังงานกล ใช้สูบน้ำหรือผลิตไฟฟ้าได้ เป็นพลังงานสะอาด",
+  scarecrow:"หุ่นไล่กาช่วยไล่นกไม่ให้มากินเมล็ดพืชในแปลง เป็นภูมิปัญญาชาวบ้านนะ",
+  lamp:"หลอดไฟเปลี่ยนพลังงานไฟฟ้าเป็นแสงสว่าง ปิดไฟเมื่อไม่ใช้ช่วยประหยัดพลังงานนะ",
+  bench:"นั่งพักบ้าง ร่างกายจะได้ไม่เหนื่อยเกินไป",
+  mailbox:"สมัยก่อนคนส่งจดหมายหากัน ตอนนี้ใช้อีเมลก็ได้ แต่ต้องระวังอีเมลหลอกลวงด้วยนะ",
+  beehive:"ผึ้งช่วยผสมเกสร และให้น้ำผึ้งด้วย ต้องเก็บแต่พอดี เหลือไว้ให้ผึ้งกินด้วยนะ"
+};
+let talkT = 25, storyTimers = [];
+const nightNow = () => ENV.day < .4;
+function pickFact(){
+  let pool = [];
+  if(swimming || Math.hypot(wolf.position.x-POND[0],wolf.position.z-POND[1])<2.6 && !inside) pool = FACTS.water;
+  else if(ENV.rain>.3) pool = FACTS.rain;
+  else if(nightNow() && Math.random()<.6) pool = FACTS.night;
+  else pool = FACTS[pick(["farm","farm","suff","suff","sci","comp","health"])];
+  return pick(pool);
+}
+let thVoice = null;
+function loadVoices(){ if(!window.speechSynthesis) return; thVoice = speechSynthesis.getVoices().find(v=>/^th/i.test(v.lang)) || null; }
+if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function speak(text){
+  if(!AU.on.voice || !window.speechSynthesis || !thVoice) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/[!…~]/g," ")); u.lang="th-TH"; u.voice=thVoice; u.rate=1; u.pitch=1.3; u.volume=.9; speechSynthesis.speak(u); }catch(e){}
+}
+function talk(text){ storyTimers.forEach(clearTimeout); storyTimers=[]; say(text, Math.max(5, text.length/9)); }
+function tellStory(st){
+  storyTimers.forEach(clearTimeout); storyTimers=[]; let at=0;
+  st.forEach(part=>{ const d=Math.max(5, part.length/9); storyTimers.push(setTimeout(()=>say(part,d), at*1000)); at += d+.6; });
+  storyTimers.push(setTimeout(()=>{ storyTimers=[]; }, at*1000));
+  talkT = at + 30;
+}
+function petWolf(){ wolfJump=1; heart.visible=true; heart.userData.t=0; sfx("yip"); talk(Math.random()<.25 ? pick(["เก่งมากเลยที่มาคุยกับเรา!","มาเรียนรู้ไปด้วยกันนะ!"]) : "รู้ไหม… "+pickFact()); talkT = rnd(40,70); }
+
+/* ---------- นั่งพัก ---------- */
+let sitting = null;
+function regen(dt){ if(!state || state.energy>=100) return; regen.acc=(regen.acc||0)+dt; if(regen.acc>2){ regen.acc=0; state.energy=Math.min(100,state.energy+1); renderHud(); if(state.energy%10===0) save(); } }
+function sitAt(x,z,rot,h){
+  goal=null; sitting={h}; wolf.position.set(x,h-.27,z); wolf.rotation.y=rot; lastLabel="";
+  toast("นั่งพักแล้ว พลังงานจะค่อย ๆ เพิ่มขึ้น · ขยับจอยเพื่อลุก"); tellStory(pick(STORIES));
+}
+function standUp(){ sitting=null; wolf.position.y=0; wolf.translateZ(.55); storyTimers.forEach(clearTimeout); storyTimers=[]; lastLabel=""; }
+
+/* ---------- บ่อน้ำ: เลี้ยงปลา และเล่นน้ำ ---------- */
+const pondIt = {type:"pond", x:POND[0], z:POND[1], obj:pond}; pond.userData.it = pondIt;
+const swimExitIt = {type:"swimexit", x:0, z:0};
+let swimming = false;
+const FISH_GROW = 240;
+const fishGroup = new THREE.Group(); pond.add(fishGroup);
+const wake = new THREE.Mesh(new THREE.RingGeometry(.45,.6,32).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45,depthWrite:false})); wake.visible=false; pond.add(wake);
+const fishGrown = f => (Date.now()-f.t)/1000*CFG.GROW_SPEED >= FISH_GROW;
+function fishModel(){
+  const f=new THREE.Group(), m=mat(pick(["#8e98a3","#a3a9b0","#c98a7a"]),{roughness:.5});
+  f.add(mesh(G.sph(.1,12),m,0,0,0,false).sc(.42,.38,1)); const tl=mesh(G.cone(.07,.12,6),m,0,0,-.13,false); tl.rotation.x=-Math.PI/2; f.add(tl); f.userData.tail=tl; return f;
+}
+function refreshFish(){
+  fishGroup.clear(); if(!state) return;
+  state.pond.forEach(()=>{ const f=fishModel(); f.userData.a=rnd(0,6.28); f.userData.r=rnd(.3,.95); f.userData.sp=rnd(.25,.6)*(Math.random()<.5?-1:1); fishGroup.add(f); });
+}
+function updateFish(dt,t){
+  fishGroup.children.forEach((f,i)=>{ const d=state&&state.pond[i]; if(!d) return; const u=f.userData; u.a+=u.sp*dt;
+    f.position.set(Math.cos(u.a)*u.r, -.01+Math.sin(t*2+i)*.01, Math.sin(u.a)*u.r); f.rotation.y = -u.a + (u.sp>0?Math.PI:0);
+    const g=Math.min(1,(Date.now()-d.t)/1000*CFG.GROW_SPEED/FISH_GROW); f.scale.setScalar(.6+g*.9); u.tail.rotation.y=Math.sin(t*8+i)*.4; });
+}
+function openPond(){
+  const grown = state.pond.filter(fishGrown).length, small = state.pond.length-grown;
+  $("pdInfo").textContent = `ปลาในบ่อ ${state.pond.length}/8 ตัว (โตแล้ว ${grown} · กำลังโต ${small}) · ลูกปลาในกระเป๋า ${state.fry} ตัว · ปลาใช้เวลาโตประมาณ ${Math.round(FISH_GROW/CFG.GROW_SPEED/60)} นาที`;
+  const B = [];
+  B.push(`<button class="btn big" id="pdRelease" ${state.fry>0&&state.pond.length<8?"":"disabled"}>ปล่อยลูกปลา (${state.fry})</button>`);
+  B.push(`<button class="btn green" id="pdCatch" ${grown?"":"disabled"}>จับปลาที่โตแล้ว (${grown})</button>`);
+  B.push(`<button class="btn" id="pdSwim">ลงเล่นน้ำ / แช่น้ำ</button>`);
+  if(!state.fry) B.push(`<button class="btn coinb" id="pdBuy">ซื้อลูกปลาที่ตลาด</button>`);
+  B.push(`<button class="btn" data-close>ปิด</button>`);
+  $("pdRow").innerHTML = B.join("");
+  $("pdRow").querySelector("[data-close]").onclick=()=>closeM("mPond");
+  $("pdRelease").onclick=()=>{ const n=Math.min(state.fry, 8-state.pond.length); for(let i=0;i<n;i++) state.pond.push({t:Date.now()-i*1500}); state.fry-=n; refreshFish(); sfx("splash"); save(); closeM("mPond"); talk(`ปล่อยลูกปลา ${n} ตัวแล้ว! `+pick(FACTS.water)); };
+  $("pdCatch").onclick=()=>{ let n=0; state.pond=state.pond.filter(f=>{ if(fishGrown(f)){ n++; return false; } return true; }); state.crops.fish=(state.crops.fish||0)+n; refreshFish(); sfx("harvest"); wolfJump=1; save(); renderHud(); closeM("mPond"); toast(`จับปลานิลได้ ${n} ตัว · ทำปลานิลนึ่งผักหรือขายที่ตลาดได้`); };
+  $("pdSwim").onclick=()=>{ closeM("mPond"); enterWater(); };
+  const pb=$("pdBuy"); if(pb) pb.onclick=()=>{ closeM("mPond"); openMarket(); };
+  openM("mPond");
+}
+function enterWater(){
+  if(sitting) standUp();
+  goal=null; swimming=true; lastLabel=""; sfx("splash"); setTimeout(()=>sfx("splash"),180);
+  const dx=wolf.position.x-POND[0], dz=wolf.position.z-POND[1], d=Math.hypot(dx,dz)||1;
+  wolf.position.set(POND[0]+dx/d*.7, -.5, POND[1]+dz/d*.7); wolf.rotation.y=Math.atan2(-dx,-dz);
+  toast("ลงเล่นน้ำแล้ว! ใช้จอยว่ายน้ำ แช่น้ำแล้วพลังงานจะเพิ่มขึ้น"); setTimeout(()=>talk("เย็นสบายจัง! "+pick(FACTS.water)),1200);
+}
+function leaveWater(){
+  swimming=false; wake.visible=false; sfx("splash"); lastLabel="";
+  const dx=wolf.position.x-POND[0], dz=wolf.position.z-POND[1], d=Math.hypot(dx,dz)||1;
+  wolf.position.set(POND[0]+dx/d*1.85, 0, POND[1]+dz/d*1.85); wolfJump=1;
+}
+
+/* ---------- ใช้งานของแต่งสวน ---------- */
+function openDecor(idx){
+  const d=state.placed[idx]; if(!d) return; const D=DECOR[d.id];
+  $("dcTitle").textContent = D.ic+" "+D.name;
+  const B=[];
+  if(d.id==="bench") B.push(`<button class="btn big" id="dcSit">นั่งพัก ฟังนิทาน</button>`);
+  if(d.id==="mailbox") B.push(`<button class="btn big" id="dcMail">อ่านจดหมาย</button>`);
+  if(d.id==="beehive") B.push(`<button class="btn big" id="dcHoney">เก็บน้ำผึ้ง</button>`);
+  if(d.id==="lamp") B.push(`<button class="btn big" id="dcLamp">${d.off?"เปิดไฟ":"ปิดไฟ"}</button>`);
+  B.push(`<button class="btn green" id="dcTalk">คุยเรื่อง${D.name}</button>`, `<button class="btn" id="dcMove">ย้ายของชิ้นนี้</button>`, `<button class="btn" data-close>ปิด</button>`);
+  $("dcRow").innerHTML=B.join(""); $("dcRow").querySelector("[data-close]").onclick=()=>closeM("mDecor");
+  const on=(id,fn)=>{ const b=$(id); if(b) b.onclick=()=>{ closeM("mDecor"); fn(); }; };
+  on("dcSit",()=>{ const r=d.r||0; sitAt(d.x+Math.sin(r)*.05, d.z+Math.cos(r)*.05, r, .44); });
+  on("dcMail",()=>{ sfx("open"); tellStory(pick(STORIES)); });
+  on("dcHoney",()=>{ const day=Math.floor(ENV.t/DAY_LEN); if(state.honeyDay===day){ talk("วันนี้เก็บน้ำผึ้งไปแล้ว ต้องเหลือไว้ให้ผึ้งกินด้วย พรุ่งนี้ค่อยมาใหม่นะ"); return; }
+    state.honeyDay=day; state.crops.honey=(state.crops.honey||0)+2; sfx("harvest"); save(); toast("เก็บน้ำผึ้งได้ 2 ขวด · ขายได้ที่ตลาด"); talk(pick(STORIES[2])); });
+  on("dcLamp",()=>{ d.off=!d.off; sfx("click"); refreshDecor(); save(); talk(d.off?"ปิดไฟเมื่อไม่ใช้ ช่วยประหยัดพลังงานไฟฟ้านะ":"เปิดไฟแล้ว สว่างดีจัง"); });
+  on("dcTalk",()=>talk(DECOR_TALK[d.id]||pickFact()));
+  on("dcMove",()=>pickUpDecor(idx));
+  openM("mDecor");
+}
 
 /* ---------- กลางวัน/กลางคืน และสภาพอากาศ ---------- */
 const DAY_LEN = 420; // 1 วันในเกม = 7 นาที
@@ -1835,6 +2066,7 @@ function animate(){
   acc+=dt; if(acc>1){ acc=0; if(state && ENV.rain>.3) state.plots.forEach(p=>{ if(p) p.t -= 600*ENV.rain*acc0; }); refreshPlots(); }
   if(state && !perf.done){ perf.f++; perf.t+=dt; if(perf.t>4){ perf.done=true; const fps=perf.f/perf.t;
     if(fps<38){ grassMeshes.forEach(g=>g.count=Math.floor(g.userData.full*.55)); renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)); resize(); } } }
+  if(state){ updateFish(dt,timeU.value); if(!document.querySelector(".modal.on") && bubbleT<=0 && !storyTimers.length){ talkT-=dt; if(talkT<=0){ talkT=rnd(45,75); if(Math.random()<.2) tellStory(pick(STORIES)); else talk(pickFact()); } } }
   if(bubbleT>0){ bubbleT-=dt; wolf.getWorldPosition(_v); _v.y+=2.3; _v.project(camera); const b=$("bubble"), bw=b.offsetWidth, bh=b.offsetHeight, narrow=innerWidth<=820, rightPad=narrow?96:10, topPad=narrow?165:12;
     b.style.left=Math.max(bw/2+8,Math.min(innerWidth-bw/2-rightPad,(_v.x+1)/2*innerWidth))+"px"; b.style.top=Math.max(bh+topPad,(1-_v.y)/2*innerHeight)+"px"; if(bubbleT<=0) b.classList.remove("on"); }
   if(steamT>0){ steamT-=dt; } steam.forEach(st=>{ st.userData.t=(st.userData.t+dt*.5)%1; const k=st.userData.t; st.position.set(-.65+Math.sin(k*9+st.id)*.06,1.3+k*.9,0); st.scale.setScalar(.6+k*1.4); st.material.opacity = steamT>0 ? (1-k)*.45 : 0; });
