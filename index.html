@@ -373,11 +373,13 @@ function lumpy(r, detail, amt, seed){
 const timeU = {value:0};
 const WIND_GLSL = `uniform float uTime;
 float windAt(vec2 p){
-  float gust = .5 + .5*sin(uTime*.85 - dot(p, vec2(.42,.28)));
-  return (sin(uTime*1.7 + p.x*.6 + p.y*.4)*.55 + sin(uTime*2.9 + p.x*1.4 - p.y*1.1)*.22 + .55) * (.35 + .9*gust);
+  float gust = .5 + .5*sin(uTime*.35 - dot(p, vec2(.3,.2)));
+  return (sin(uTime*.9 + p.x*.35 + p.y*.25)*.5 + sin(uTime*1.3 + p.x*.8 - p.y*.6)*.15 + .35) * (.7 + .3*gust);
 }
 `;
+const MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches ? .12 : .38;
 function windify(m, amp, rustle=0, inst=false, flatNormal=false){
+  amp *= MOTION; rustle *= MOTION*.6;
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = timeU;
     sh.vertexShader = WIND_GLSL + sh.vertexShader.replace("#include <project_vertex>", `
@@ -388,8 +390,8 @@ mvPosition = instanceMatrix * mvPosition;
 vec4 wq = modelMatrix * mvPosition;
 float hh = ${inst ? "max(position.y,0.0)" : "max(wq.y,0.0)"};
 float ww = windAt(wq.xz);
-wq.x += ww*hh*hh*${amp.toFixed(4)} + ${rustle.toFixed(4)}*sin(uTime*6.0 + wq.x*4.0 + wq.y*3.0)*hh;
-wq.z += ww*hh*hh*${(amp*.65).toFixed(4)} + ${rustle.toFixed(4)}*cos(uTime*5.3 + wq.z*4.0 + wq.y*2.0)*hh;
+wq.x += ww*hh*hh*${amp.toFixed(4)} + ${rustle.toFixed(4)}*sin(uTime*2.2 + wq.x*4.0 + wq.y*3.0)*hh;
+wq.z += ww*hh*hh*${(amp*.65).toFixed(4)} + ${rustle.toFixed(4)}*cos(uTime*1.9 + wq.z*4.0 + wq.y*2.0)*hh;
 mvPosition = viewMatrix * wq;
 gl_Position = projectionMatrix * mvPosition;`);
     if(flatNormal) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>","vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;");
@@ -556,7 +558,7 @@ const waterNormal = (()=>{ const S=256, c=document.createElement("canvas"); c.wi
     const nx=-dx*.9, ny=-dy*.9, nz=1, l=Math.hypot(nx,ny,nz), i=(y*S+x)*4; img.data[i]=(nx/l*.5+.5)*255; img.data[i+1]=(ny/l*.5+.5)*255; img.data[i+2]=(nz/l*.5+.5)*255; img.data[i+3]=255; }
   g.putImageData(img,0,0); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(6,6); return t; })();
 const water = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({color:lin("#3389c6"),roughness:.12,metalness:0,transparent:true,opacity:.9,normalMap:waterNormal,normalScale:new THREE.Vector2(.3,.3)}));
-function waterNormal2Off(t){ water.material.normalScale.set(.28+.1*Math.sin(t*.9), .28+.1*Math.cos(t*.7)); }
+function waterNormal2Off(t){ water.material.normalScale.set(.22,.22); }
 const ripples = [];
 for(let i=0;i<5;i++){ const r=new THREE.Mesh(new THREE.RingGeometry(.2,.24,32).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
   r.userData.t=-i*.45; r.position.y=.075; ripples.push(r); }
@@ -752,7 +754,7 @@ for(let i=0;i<9;i++){
   scene.add(c); clouds.push(c);
 }
 // กลีบดอกไม้และใบไม้ปลิวตามลม
-const PETALS = LOWEND ? 50 : 110;
+const PETALS = LOWEND ? 14 : 28;
 const petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(.075,.05), new THREE.MeshStandardMaterial({roughness:.8,side:THREE.DoubleSide}), PETALS);
 const petalS = [], _o = new THREE.Object3D();
 for(let i=0;i<PETALS;i++){ petalS.push({x:rnd(-10,10),y:rnd(.2,3.5),z:rnd(-10,10),a:rnd(0,6),b:rnd(0,6),sp:rnd(.6,1.3)});
@@ -1434,7 +1436,7 @@ for(let i=0;i<FF;i++){ ffS.push({a:rnd(0,6.28),r:rnd(1.5,6.5),h:rnd(.3,1.4),sp:r
 const fireflies = new THREE.Points(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(ffPos,3)), new THREE.PointsMaterial({color:lin("#fff38a"),size:.12,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
 world.add(fireflies);
 // ฝน
-const RN = LOWEND ? 900 : 2000, rainPos = new Float32Array(RN*6), rainV = [];
+const RN = LOWEND ? 450 : 900, rainPos = new Float32Array(RN*6), rainV = [];
 for(let i=0;i<RN;i++){ rainV.push([rnd(-13,13), rnd(0,16), rnd(-13,13), rnd(13,18)]); }
 const rain = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(rainPos,3)), new THREE.LineBasicMaterial({color:lin("#d6e6ff"),transparent:true,opacity:0,depthWrite:false}));
 rain.frustumCulled=false; rain.visible=false; scene.add(rain);
@@ -1462,19 +1464,19 @@ function updateEnv(dt,t){
   ENV.next -= dt; if(ENV.next<=0){ const r=Math.random(); setWeather(r<.42?"clear":r<.66?"cloudy":r<.88?"rain":"storm"); }
   ENV.cloud += (ENV.tc-ENV.cloud)*Math.min(1,dt*.18); ENV.rain += (ENV.tr-ENV.rain)*Math.min(1,dt*.22);
   const cl=ENV.cloud, rn=ENV.rain;
-  ENV.flash = Math.max(0, ENV.flash-dt*3.2);
+  ENV.flash = Math.max(0, ENV.flash-dt*2);
   // สีท้องฟ้า
   _c1.copy(P.nightTop).lerp(P.dayTop,day).lerp(P.duskTop,warm*.55); _c2.copy(P.stormNightTop).lerp(P.stormTop,day); _c1.lerp(_c2,cl*.85);
   skyMat.uniforms.top.value.copy(_c1);
   _c1.copy(P.nightHor).lerp(P.dayHor,day).lerp(P.duskHor,warm*.7); _c2.copy(P.stormNightHor).lerp(P.stormHor,day); _c1.lerp(_c2,cl*.85);
   skyMat.uniforms.hor.value.copy(_c1); scene.fog.color.copy(_c1);
   scene.fog.near = 55-cl*20; scene.fog.far = 140-cl*55-rn*25;
-  skyMat.uniforms.glow.value = day*(1-cl); skyMat.uniforms.flash.value = ENV.flash;
+  skyMat.uniforms.glow.value = day*(1-cl); skyMat.uniforms.flash.value = ENV.flash*.5;
   // แสงอาทิตย์ / แสงจันทร์
   if(sh > -.08){ ENV.dir.set(sx*.85, Math.max(sh,.12), .45).normalize(); sun.intensity = (.25+2.1*day)*(1-.62*cl); sun.color.copy(P.sunDay).lerp(P.sunDusk,warm); }
   else { ENV.dir.set(-sx*.7, Math.max(-sh,.35), -.4).normalize(); sun.intensity = .6*(1-.5*cl); sun.color.copy(P.moon); }
   skyMat.uniforms.sun.value.copy(ENV.dir);
-  hemi.intensity = .22 + .38*day*(1-.25*cl) + ENV.flash*1.6;
+  hemi.intensity = .22 + .38*day*(1-.25*cl) + ENV.flash*.7;
   hemi.color.copy(P.hemiNight).lerp(P.hemiDay,day);
   starsObj.material.opacity = (1-day)*(1-cl)*.95;
   moon.material.opacity = (1-day)*(1-cl*.8); moon.visible = moon.material.opacity>.02;
@@ -1483,10 +1485,10 @@ function updateEnv(dt,t){
   winMat.emissiveIntensity = (1-day)*1.4 + (cl*.3)*day;
   groundTop.material.color.setScalar(1-.2*rn);
   // หิ่งห้อย (กลางคืน ไม่มีฝน)
-  const ffo=(1-day)*(1-rn); fireflies.material.opacity = ffo*(.6+.4*Math.sin(t*3)); fireflies.visible = ffo>.02;
+  const ffo=(1-day)*(1-rn); fireflies.material.opacity = ffo*(.75+.25*Math.sin(t*1.2)); fireflies.visible = ffo>.02;
   if(fireflies.visible){ ffS.forEach((f,i)=>{ f.a+=dt*f.sp*.3; ffPos[i*3]=Math.cos(f.a)*f.r+Math.sin(t*f.sp+f.ph)*.4; ffPos[i*3+1]=f.h+Math.sin(t*1.3+f.ph)*.25; ffPos[i*3+2]=Math.sin(f.a)*f.r; }); fireflies.geometry.attributes.position.needsUpdate=true; }
   // ฝน
-  rain.visible = rn>.02; rain.material.opacity = rn*.5*(.5+.5*day+ENV.flash);
+  rain.visible = rn>.02; rain.material.opacity = rn*.3*(.5+.5*day+ENV.flash*.5);
   if(rain.visible){ const cx=cam.target.x, cz=cam.target.z, n=Math.floor(RN*Math.min(1,rn*1.2)), sl=.12+cl*.1;
     for(let i=0;i<RN;i++){ const v=rainV[i]; v[1]-=v[3]*dt; if(v[1]<0){ v[1]=rnd(12,16); v[0]=rnd(-13,13); v[2]=rnd(-13,13); }
       const o=i*6; if(i<n){ rainPos[o]=cx+v[0]; rainPos[o+1]=v[1]; rainPos[o+2]=cz+v[2]; rainPos[o+3]=cx+v[0]-sl*.6; rainPos[o+4]=v[1]+.55; rainPos[o+5]=cz+v[2]-sl*.4; } else { rainPos[o+1]=rainPos[o+4]=-50; } }
@@ -1526,18 +1528,18 @@ function animate(){
   if(state && !document.querySelector(".modal.on")) moveWolf(dt); else moveWolf(0);
   updateEnv(dt,t);
   placeCam(dt);
-  clouds.forEach(c=>{ c.userData.a+=dt*.012; c.position.x=Math.cos(c.userData.a)*c.userData.r; c.position.z=Math.sin(c.userData.a)*c.userData.r; });
-  { for(let i=0;i<wp.count;i++){ const x=wBase[i*3], z=wBase[i*3+2]; wp.setY(i, Math.sin(x*3+t*2)*.02+Math.cos(z*3.4+t*1.6)*.018+Math.sin((x+z)*6-t*3.5)*.008); } wp.needsUpdate=true; water.geometry.computeVertexNormals(); }
-  const gust = .5+.5*Math.sin(t*.85);
-  petalS.forEach((p,i)=>{ p.x += (.9+gust)*p.sp*dt; p.z += (.55+gust*.5)*p.sp*dt; p.y += Math.sin(t*1.7+i)*dt*.35 - dt*.05;
-    p.a += dt*(2+p.sp); p.b += dt*1.3;
+  clouds.forEach(c=>{ c.userData.a+=dt*.005; c.position.x=Math.cos(c.userData.a)*c.userData.r; c.position.z=Math.sin(c.userData.a)*c.userData.r; });
+  { for(let i=0;i<wp.count;i++){ const x=wBase[i*3], z=wBase[i*3+2]; wp.setY(i, Math.sin(x*3+t*.9)*.008+Math.cos(z*3.4+t*.7)*.007); } wp.needsUpdate=true; water.geometry.computeVertexNormals(); }
+  const gust = .5+.5*Math.sin(t*.35);
+  petalS.forEach((p,i)=>{ p.x += (.35+gust*.2)*p.sp*dt; p.z += (.22+gust*.1)*p.sp*dt; p.y += Math.sin(t*.8+i)*dt*.12 - dt*.03;
+    p.a += dt*(.6+p.sp*.3); p.b += dt*.4;
     if(p.x>10 || p.z>10 || p.y<.05){ const a=rnd(Math.PI,Math.PI*1.5)+rnd(-.6,.6), r=rnd(7,10); p.x=Math.cos(a)*r; p.z=Math.sin(a)*r; p.y=rnd(.4,3.5); }
     _o.position.set(p.x,p.y,p.z); _o.rotation.set(p.a,p.b,p.a*.5); _o.updateMatrix(); petals.setMatrixAt(i,_o.matrix); });
   petals.instanceMatrix.needsUpdate = true;
-  swayers.forEach(o=>{ const ph=o.userData.ph; o.rotation.z = Math.sin(t*1.3+ph)*.018*(.6+gust) - .012*gust; o.rotation.x = Math.cos(t*1.1+ph)*.012*(.6+gust) + .01*gust; });
-  waterNormal.offset.set(t*.05, t*.03); waterNormal2Off(t);
-  lilies.forEach((l,i)=>{ l.position.y = .07+Math.sin(t*1.8+i*2)*.012; l.rotation.y += dt*.05*(i%2?1:-1); });
-  ripples.forEach(r=>{ r.userData.t += dt*(1+ENV.rain*2.5); const k=r.userData.t/2.2; if(k>=1){ r.userData.t=rnd(-1.5,0); const a=rnd(0,6.28), rr=rnd(0,.9); r.position.set(Math.cos(a)*rr,.075,Math.sin(a)*rr); }
+  swayers.forEach(o=>{ const ph=o.userData.ph; o.rotation.z = Math.sin(t*.6+ph)*.005*MOTION/.38; o.rotation.x = Math.cos(t*.5+ph)*.004*MOTION/.38; });
+  waterNormal.offset.set(t*.012, t*.008); waterNormal2Off(t);
+  lilies.forEach((l,i)=>{ l.position.y = .07+Math.sin(t*.7+i*2)*.004; l.rotation.y += dt*.01*(i%2?1:-1); });
+  ripples.forEach(r=>{ r.userData.t += dt*(.45+ENV.rain*1.5); const k=r.userData.t/2.2; if(k>=1){ r.userData.t=rnd(-1.5,0); const a=rnd(0,6.28), rr=rnd(0,.9); r.position.set(Math.cos(a)*rr,.075,Math.sin(a)*rr); }
     const kk=Math.max(0,r.userData.t/2.2); r.scale.setScalar(.15+kk*1.3); r.material.opacity = r.userData.t<0 ? 0 : .45*(1-kk); });
   stars.forEach(s=>{ s.rotation.y+=dt*2.5; s.position.y += Math.sin(t*4)*.002; });
   spinners.forEach(s=>s.rotation.z+=dt*1.5);
