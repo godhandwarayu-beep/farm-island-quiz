@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>เกาะฟาร์มลอยฟ้า</title>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -164,7 +165,7 @@ button.item:hover{border-color:var(--accent)}
 <div class="hud" id="joy" aria-label="จอยบังคับน้องหมาป่า"><div id="knob"></div></div>
 <div class="hud pill" id="keys">เดิน: W A S D หรือลูกศร · ทำงาน: E หรือ Space · หมุนกล้อง: ลากเมาส์</div>
 <div class="hud" id="right">
-  <div id="cams"><button class="btn" id="cIn" aria-label="ซูมเข้า">+</button><button class="btn" id="cOut" aria-label="ซูมออก">−</button><button class="btn wide" id="cReset">มุมเดิม</button><button class="btn" id="cMusic" aria-label="เปิดปิดเพลง">♪</button><button class="btn" id="cSfx" aria-label="เปิดปิดเสียงเอฟเฟกต์">🔈</button><button class="btn" id="cVoice" aria-label="เปิดปิดเสียงพูด">🗣</button></div>
+  <div id="cams"><button class="btn" id="cIn" aria-label="ซูมเข้า">+</button><button class="btn" id="cOut" aria-label="ซูมออก">−</button><button class="btn wide" id="cReset">มุมเดิม</button><button class="btn" id="cMusic" aria-label="เปิดปิดเพลง">♪</button><button class="btn" id="cSfx" aria-label="เปิดปิดเสียงเอฟเฟกต์">🔈</button><button class="btn" id="cVoice" aria-label="เปิดปิดเสียงพูด">🗣</button><button class="btn" id="cSet" aria-label="ตั้งค่าคุณภาพ">⚙</button></div>
   <button id="act" disabled>เดินไปที่แปลง</button>
 </div>
 
@@ -254,6 +255,13 @@ button.item:hover{border-color:var(--accent)}
   <p class="sub">นอนหลับจนถึงเช้าวันใหม่ พลังงานจะเต็ม และผักในแปลงจะโตต่อระหว่างที่หลับ</p>
   <div class="row"><button class="btn" data-close>ยังไม่นอน</button><button class="btn big" id="slYes">นอนเลย</button></div>
 </div></div>
+<div class="modal" id="mSet"><div class="card">
+  <h2>ตั้งค่าการแสดงผล</h2>
+  <p class="sub">"อัตโนมัติ" จะปรับความคมชัด เงา และจำนวนหญ้าให้เหมาะกับเครื่องเอง ถ้าเกมกระตุกให้เลือก "ประหยัด"</p>
+  <div class="row" id="qsRow" style="flex-direction:column"></div>
+  <p class="note" id="qsInfo"></p>
+  <div class="row"><button class="btn" data-close>ปิด</button></div>
+</div></div>
 <div class="modal" id="mBag"><div class="card">
   <h2>กระเป๋าของฉัน</h2>
   <p class="sub" id="bagStats"></p>
@@ -284,10 +292,13 @@ button.item:hover{border-color:var(--accent)}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if(!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script>if(!window.THREE) document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script src="config.js"></script>
 <script src="questions.js"></script>
 <script>
 {
+if(!window.THREE){ const l=document.getElementById("loading"); l.innerHTML='<div style="text-align:center;padding:20px">โหลดเกมไม่สำเร็จ<br><small style="font-weight:400">ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</small><br><button class="btn big" style="margin-top:12px" onclick="location.reload()">ลองใหม่</button></div>'; throw new Error("three.js not loaded"); }
 const CFG = Object.assign({API_URL:"",GROW_SPEED:1}, window.GAME_CONFIG||{});
 const $ = id => document.getElementById(id);
 const rnd = (a,b) => a + Math.random()*(b-a);
@@ -373,7 +384,21 @@ function migrate(s){
 /* ---------- เรนเดอร์ ---------- */
 const canvas = $("scene");
 const renderer = new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio, LOWEND?1.5:2));
+/* ---------- ปรับคุณภาพตามเครื่องและอินเทอร์เน็ต ---------- */
+const NET = navigator.connection || {};
+const SLOWNET = () => !!(NET.saveData || /(^|-)2g/.test(NET.effectiveType||""));
+const QUAL = { mode: (()=>{ try{ return localStorage.getItem("farm:quality")||"auto"; }catch(e){ return "auto"; } })(), tier:2, dpr:1, maxDpr:2, fps:60, cap:0 };
+function detectTier(){
+  const mem = navigator.deviceMemory || (TOUCH?3:8), cores = navigator.hardwareConcurrency || 4, px = screen.width*screen.height*Math.min(devicePixelRatio,3);
+  let t = 2;
+  if(TOUCH || mem<=4 || cores<=4) t = 1;
+  if(mem<=2 || cores<=2 || (LOWEND && px>2.5e6) || SLOWNET()) t = 0;
+  return t;
+}
+QUAL.tier = QUAL.mode==="auto" ? detectTier() : {high:2,mid:1,low:0}[QUAL.mode];
+QUAL.maxDpr = Math.min(devicePixelRatio, [1,1.5,2][QUAL.tier]); QUAL.dpr = QUAL.maxDpr;
+renderer.setPixelRatio(QUAL.dpr);
+const cardMeshes = [];
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -746,7 +771,7 @@ function tree(scale=1, leaf="#4f9e38", fruit="#ff9a2e"){
     _q.lookAt(_q.position.x+_v3.x, _q.position.y+_v3.y, _q.position.z+_v3.z); _q.rotateZ(rnd(0,6.28)); _q.rotateX(rnd(-.5,.5));
     _q.scale.setScalar(rnd(.42,.62)); _q.updateMatrix(); cards.setMatrixAt(n,_q.matrix);
     lc.set(leaf).offsetHSL(rnd(-.02,.02),rnd(-.05,.05),rnd(.0,.14)).convertSRGBToLinear(); cards.setColorAt(n,lc); n++; } });
-  cards.count=n; cards.castShadow=true; cards.receiveShadow=true; cards.customDepthMaterial=cardDepth; t.add(cards);
+  cards.count=n; cards.userData.full=n; cardMeshes.push(cards); cards.castShadow=true; cards.receiveShadow=true; cards.customDepthMaterial=cardDepth; t.add(cards);
   if(fruit) for(let i=0;i<7;i++){ const [cx,cy,cz,r]=pick(C); _v3.set(rnd(-1,1),rnd(-.6,.5),rnd(-1,1)).normalize();
     t.add(mesh(G.sph(.075,10), mat(fruit,{roughness:.45}), cx+_v3.x*r*1.02, cy+_v3.y*r*1.02, cz+_v3.z*r*1.02, false)); }
   t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t); return t;
@@ -1641,7 +1666,7 @@ $("bBoard").addEventListener("click",async()=>{
   openM("mBoard"); const body=$("boardBody");
   if(!CFG.API_URL){ body.innerHTML=`<p>ยังไม่ได้เชื่อม Google Sheet จึงดูอันดับรวมของห้องไม่ได้</p><p>คะแนนฟาร์มของฉัน: <b>${state.score}</b></p>`; return; }
   body.textContent="กำลังโหลด…";
-  try{ const r=await fetch(CFG.API_URL+"?action=board&cls="+encodeURIComponent(player.cls)); const d=await r.json();
+  try{ const r=await fetchT(CFG.API_URL+"?action=board&cls="+encodeURIComponent(player.cls),{},8000); const d=await r.json();
     const rows=(d.board||[]).map((p,i)=>`<tr class="${p.id===player.id?"me":""}"><td>${i+1}</td><td>${esc(p.name)} <small>(เลขที่ ${esc(p.no)})</small></td><td>★ ${esc(p.score)}</td></tr>`).join("");
     body.innerHTML = rows?`<p class="sub">ชั้น ${esc(player.cls)}</p><table class="lb">${rows}</table>`:"<p>ยังไม่มีใครในชั้นนี้</p>";
   }catch(e){ body.textContent="โหลดอันดับไม่ได้ ลองใหม่อีกครั้ง"; }
@@ -1656,26 +1681,42 @@ function save(){
   try{ localStorage.setItem("farm:"+player.id, JSON.stringify(state)); }catch(e){}
   clearTimeout(saveTimer); saveTimer=setTimeout(flush,2500);
 }
+function fetchT(url, opts={}, ms=8000){
+  const ac = window.AbortController ? new AbortController() : null, tm = setTimeout(()=>ac&&ac.abort(), ms);
+  return fetch(url, Object.assign({}, opts, ac?{signal:ac.signal}:{})).finally(()=>clearTimeout(tm));
+}
+let flushing = false, retryN = 0, retryTimer = null;
 async function flush(){
-  if(!CFG.API_URL || !player) return;
+  if(!CFG.API_URL || !player || flushing) return;
+  if(!navigator.onLine){ $("sync").textContent="ออฟไลน์ · บันทึกในเครื่อง"; return; }
+  flushing = true; clearTimeout(retryTimer);
   const answers=pendingAnswers.splice(0);
   try{ $("sync").textContent="กำลังบันทึก…";
-    const r=await fetch(CFG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+    const r=await fetchT(CFG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
       body:JSON.stringify({action:"save",id:player.id,name:player.name,cls:player.cls,no:player.no,score:state.score,correct:state.correct,total:state.total,golden:state.golden,quest:state.questIdx,state:JSON.stringify(state),answers})});
-    const d=await r.json(); if(!d.ok) throw 0; $("sync").textContent="บันทึกลง Sheet แล้ว";
-  }catch(e){ pendingAnswers.unshift(...answers); $("sync").textContent="บันทึกในเครื่อง"; }
+    const d=await r.json(); if(!d.ok) throw 0; $("sync").textContent="บันทึกลง Sheet แล้ว"; retryN = 0;
+    try{ localStorage.removeItem("farm:pending:"+player.id); }catch(e){}
+  }catch(e){
+    pendingAnswers.unshift(...answers); $("sync").textContent="บันทึกในเครื่อง · จะส่งให้เมื่อเน็ตพร้อม";
+    try{ localStorage.setItem("farm:pending:"+player.id, JSON.stringify(pendingAnswers.slice(-200))); }catch(_){}
+    retryN++; retryTimer = setTimeout(flush, Math.min(60000, 5000*2**Math.min(retryN,4)));
+  } finally { flushing = false; }
 }
+addEventListener("online", ()=>{ $("sync").textContent="ออนไลน์แล้ว"; flush(); });
+addEventListener("offline", ()=>{ $("sync").textContent="ออฟไลน์ · บันทึกในเครื่อง"; });
 addEventListener("pagehide",flush);
 async function loadQuestions(){
   if(!CFG.API_URL) return;
-  try{ const r=await fetch(CFG.API_URL+"?action=questions"); const d=await r.json(); if(Array.isArray(d.questions)&&d.questions.length) QBANK=d.questions; }catch(e){}
+  try{ const c=JSON.parse(localStorage.getItem("farm:qcache")||"null"); if(Array.isArray(c)&&c.length) QBANK=c; }catch(e){}
+  try{ const r=await fetchT(CFG.API_URL+"?action=questions",{},12000); const d=await r.json(); if(Array.isArray(d.questions)&&d.questions.length){ QBANK=d.questions; try{ localStorage.setItem("farm:qcache",JSON.stringify(d.questions)); }catch(e){} } }catch(e){}
 }
 async function login(name,cls,no){
   player={name,cls,no,id:`${cls}-${no}-${name}`.replace(/\s+/g,"")};
   let local=null; try{ local=JSON.parse(localStorage.getItem("farm:"+player.id)); }catch(e){}
   let remote=null;
   if(CFG.API_URL){ $("loginNote").textContent="กำลังโหลดฟาร์มจาก Google Sheet…";
-    try{ const r=await fetch(CFG.API_URL+"?action=load&id="+encodeURIComponent(player.id)); const d=await r.json(); if(d.state) remote=JSON.parse(d.state); }catch(e){} }
+    if(navigator.onLine){ try{ const r=await fetchT(CFG.API_URL+"?action=load&id="+encodeURIComponent(player.id),{},6000); const d=await r.json(); if(d.state) remote=JSON.parse(d.state); }catch(e){} } }
+  try{ const pa=JSON.parse(localStorage.getItem("farm:pending:"+player.id)||"[]"); if(pa.length) pendingAnswers.push(...pa); }catch(e){}
   state = migrate((remote && (!local || remote.updated>=local.updated)) ? remote : local);
   if(state.envT) ENV.t = state.envT;
   try{ localStorage.setItem("farm:last",JSON.stringify({name,cls,no})); }catch(e){}
@@ -2256,7 +2297,7 @@ function updateEnv(dt,t){
   if(fireflies.visible){ ffS.forEach((f,i)=>{ f.a+=dt*f.sp*.3; ffPos[i*3]=Math.cos(f.a)*f.r+Math.sin(t*f.sp+f.ph)*.4; ffPos[i*3+1]=f.h+Math.sin(t*1.3+f.ph)*.25; ffPos[i*3+2]=Math.sin(f.a)*f.r; }); fireflies.geometry.attributes.position.needsUpdate=true; }
   // ฝน
   rain.visible = rn>.02; rain.material.opacity = rn*.3*(.5+.5*day+ENV.flash*.5);
-  if(rain.visible){ const cx=cam.target.x, cz=cam.target.z, n=Math.floor(RN*Math.min(1,rn*1.2)), sl=.12+cl*.1;
+  if(rain.visible){ const cx=cam.target.x, cz=cam.target.z, n=Math.floor(RN*Math.min(1,rn*1.2)*[.35,.7,1][QUAL.tier]), sl=.12+cl*.1;
     for(let i=0;i<RN;i++){ const v=rainV[i]; v[1]-=v[3]*dt; if(v[1]<0){ v[1]=rnd(12,16); v[0]=rnd(-13,13); v[2]=rnd(-13,13); }
       const o=i*6; if(i<n){ rainPos[o]=cx+v[0]; rainPos[o+1]=v[1]; rainPos[o+2]=cz+v[2]; rainPos[o+3]=cx+v[0]-sl*.6; rainPos[o+4]=v[1]+.55; rainPos[o+5]=cz+v[2]-sl*.4; } else { rainPos[o+1]=rainPos[o+4]=-50; } }
     rain.geometry.attributes.position.needsUpdate=true; }
@@ -2279,6 +2320,18 @@ setWeather("clear", true);
   if(WX[w]){ setWeather(w,true); ENV.cloud=ENV.tc; ENV.rain=ENV.tr; ENV.next=999; }
 }
 
+/* ---------- หน้าตั้งค่า ---------- */
+const QNAMES = {auto:"อัตโนมัติ (แนะนำ)", high:"สวยที่สุด", mid:"สมดุล", low:"ประหยัด (เครื่องรุ่นเก่า / เน็ตช้า)"};
+function openSettings(){
+  $("qsRow").innerHTML = Object.entries(QNAMES).map(([k,n])=>`<button class="btn ${QUAL.mode===k?"big":""}" style="flex:none;padding:10px 12px" data-q="${k}">${n}</button>`).join("");
+  $("qsRow").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ QUAL.mode=b.dataset.q; try{ localStorage.setItem("farm:quality",QUAL.mode); }catch(e){}
+    applyQuality(QUAL.mode==="auto" ? detectTier() : {high:2,mid:1,low:0}[QUAL.mode]); openSettings(); toast("ปรับการแสดงผลเป็น "+QNAMES[QUAL.mode]); });
+  const net = !navigator.onLine ? "ออฟไลน์" : NET.effectiveType ? `อินเทอร์เน็ต ${NET.effectiveType.toUpperCase()}${NET.saveData?" (โหมดประหยัดข้อมูล)":""}` : "ออนไลน์";
+  $("qsInfo").textContent = `ตอนนี้: ระดับ${["ประหยัด","สมดุล","สวย"][QUAL.tier]} · ความคมชัด ${QUAL.dpr.toFixed(2)}x · ${Math.round(QUAL.fps)} เฟรม/วินาที · ${net}`;
+  openM("mSet");
+}
+$("cSet").addEventListener("click",openSettings);
+
 /* ---------- วนลูป ---------- */
 const clock=new THREE.Clock(); let acc=0; const acc0=1;
 const wp = water.geometry.attributes.position, wBase = Float32Array.from(wp.array);
@@ -2290,17 +2343,48 @@ function placeCam(dt){
   camera.lookAt(cam.target);
   sun.position.set(cam.target.x+ENV.dir.x*20, ENV.dir.y*20, cam.target.z+ENV.dir.z*20); sun.target.position.set(cam.target.x,0,cam.target.z); sun.target.updateMatrixWorld();
 }
-let frame=0; const perf={f:0,t:0,done:false};
-function animate(){
+let frame=0;
+function applyQuality(t, keepDpr){
+  QUAL.tier = t;
+  QUAL.maxDpr = Math.min(devicePixelRatio, [1,1.5,2][t]); if(!keepDpr) QUAL.dpr = QUAL.maxDpr;
+  renderer.setPixelRatio(QUAL.dpr); resize();
+  sun.castShadow = t>0; inSun.castShadow = t>0;
+  const ms = t===2 ? 2048 : 1024; if(sun.shadow.mapSize.x!==ms){ sun.shadow.mapSize.set(ms,ms); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } }
+  grassMeshes.forEach(g=>g.count=Math.floor(g.userData.full*[.35,.65,1][t]));
+  cardMeshes.forEach(c=>c.count=Math.floor(c.userData.full*[.45,.75,1][t]));
+  petals.count = Math.floor(PETALS*[.3,.7,1][t]);
+  QUAL.cap = t===0 ? 30 : 0;
+  pollenOK = t>0;
+}
+let pollenOK = true;
+const perfWin = {f:0, t:0, good:0};
+function perfTick(dt){
+  perfWin.f++; perfWin.t += dt;
+  if(perfWin.t < 2) return;
+  const fps = perfWin.f/perfWin.t; QUAL.fps = fps; perfWin.f = 0; perfWin.t = 0;
+  if(QUAL.mode!=="auto" || document.hidden) return;
+  const target = QUAL.cap ? QUAL.cap-4 : 40;
+  if(fps < target){
+    perfWin.good = 0;
+    if(QUAL.dpr > .7){ QUAL.dpr = Math.max(.7, QUAL.dpr-.2); renderer.setPixelRatio(QUAL.dpr); resize(); }
+    else if(QUAL.tier > 0) applyQuality(QUAL.tier-1, true);
+  } else if(fps > (QUAL.cap ? QUAL.cap-1 : 57)){
+    if(++perfWin.good >= 3 && QUAL.dpr < QUAL.maxDpr){ QUAL.dpr = Math.min(QUAL.maxDpr, QUAL.dpr+.15); renderer.setPixelRatio(QUAL.dpr); resize(); perfWin.good = 0; }
+  }
+}
+let lastFrameAt = 0;
+function animate(now){
   requestAnimationFrame(animate);
+  if(QUAL.cap && now - lastFrameAt < 1000/QUAL.cap - 3) return;
+  lastFrameAt = now || 0;
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime; timeU.value=t; frame++;
   if(state && !document.querySelector(".modal.on")) moveWolf(dt); else moveWolf(0);
   updateEnv(dt,t);
   placeCam(dt);
   clouds.forEach(c=>{ c.userData.a+=dt*.005; c.position.x=Math.cos(c.userData.a)*c.userData.r; c.position.z=Math.sin(c.userData.a)*c.userData.r; });
-  { for(let i=0;i<wp.count;i++){ const x=wBase[i*3], z=wBase[i*3+2]; wp.setY(i, Math.sin(x*3+t*.9)*.008+Math.cos(z*3.4+t*.7)*.007); } wp.needsUpdate=true; water.geometry.computeVertexNormals(); }
+  if(frame % (QUAL.tier===2?1:QUAL.tier===1?2:4) === 0){ for(let i=0;i<wp.count;i++){ const x=wBase[i*3], z=wBase[i*3+2]; wp.setY(i, Math.sin(x*3+t*.9)*.008+Math.cos(z*3.4+t*.7)*.007); } wp.needsUpdate=true; water.geometry.computeVertexNormals(); }
   const gust = .5+.5*Math.sin(t*.35);
-  petalS.forEach((p,i)=>{ p.x += (.35+gust*.2)*p.sp*dt; p.z += (.22+gust*.1)*p.sp*dt; p.y += Math.sin(t*.8+i)*dt*.12 - dt*.03;
+  if(pollenOK) petalS.forEach((p,i)=>{ p.x += (.35+gust*.2)*p.sp*dt; p.z += (.22+gust*.1)*p.sp*dt; p.y += Math.sin(t*.8+i)*dt*.12 - dt*.03;
     p.a += dt*(.6+p.sp*.3); p.b += dt*.4;
     if(p.x>10 || p.z>10 || p.y<.05){ const a=rnd(Math.PI,Math.PI*1.5)+rnd(-.6,.6), r=rnd(7,10); p.x=Math.cos(a)*r; p.z=Math.sin(a)*r; p.y=rnd(.4,3.5); }
     _o.position.set(p.x,p.y,p.z); _o.rotation.set(p.a,p.b,p.a*.5); _o.updateMatrix(); petals.setMatrixAt(i,_o.matrix); });
@@ -2316,8 +2400,7 @@ function animate(){
   if(placing) updatePlacing();
   if(state){ near=placing?null:findNear(); updateAct(); ring.material.opacity=.6+Math.sin(t*5)*.3; }
   acc+=dt; if(acc>1){ acc=0; if(state && ENV.rain>.3) state.plots.forEach(p=>{ if(p) p.t -= 600*ENV.rain*acc0; }); refreshPlots(); }
-  if(state && !perf.done){ perf.f++; perf.t+=dt; if(perf.t>4){ perf.done=true; const fps=perf.f/perf.t;
-    if(fps<38){ grassMeshes.forEach(g=>g.count=Math.floor(g.userData.full*.55)); renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)); resize(); } } }
+  perfTick(dt);
   if(state){ updateFish(dt,timeU.value); if(!document.querySelector(".modal.on") && bubbleT<=0 && !storyTimers.length){ talkT-=dt; if(talkT<=0){ talkT=rnd(45,75); if(Math.random()<.2) tellStory(pick(STORIES)); else talk(pickFact()); } } }
   if(bubbleT>0){ bubbleT-=dt; wolf.getWorldPosition(_v); _v.y+=2.3; _v.project(camera); const b=$("bubble"), cap = TOUCH || innerWidth<=820; b.classList.toggle("cap",cap);
     if(!cap){ const bw=b.offsetWidth, bh=b.offsetHeight; b.style.left=Math.max(bw/2+8,Math.min(innerWidth-bw/2-10,(_v.x+1)/2*innerWidth))+"px"; b.style.top=Math.max(bh+10,(1-_v.y)/2*innerHeight)+"px"; } if(bubbleT<=0) b.classList.remove("on"); }
@@ -2325,7 +2408,9 @@ function animate(){
   renderer.render(inside?inScene:scene,camera);
 }
 window.__game = {wolf, get state(){ return state; }, onLand: (x,z)=>onLand(x,z)};
-animate();
+applyQuality(QUAL.tier);
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+animate(0);
 $("loading").remove();
 }
 </script>
