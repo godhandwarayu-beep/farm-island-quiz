@@ -136,6 +136,9 @@ button.item:hover{border-color:var(--accent)}
 #bubble{position:fixed;z-index:7;max-width:min(300px,78vw);background:#fff;border:3px solid var(--ink);border-radius:18px;padding:8px 12px;font-size:15px;font-weight:600;line-height:1.45;transform:translate(-50%,-100%);pointer-events:none;display:none;box-shadow:0 4px 0 rgba(0,0,0,.15)}
 #bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-9px;border:9px solid transparent;border-top-color:var(--ink);border-bottom:0}
 #bubble.on{display:block;animation:pop .25s}
+#bubble.tick{width:min(300px,42vw);max-width:none;padding:7px 0}
+#bubble.tick .tkw{overflow:hidden;white-space:nowrap;padding:0 12px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 18px),transparent)}
+#bubble.tick .tk{display:inline-block;will-change:transform}
 #bubble.cap{left:calc(var(--sl) + 10px)!important;right:calc(var(--sr) + 10px);top:auto!important;bottom:calc(var(--sb) + 238px);transform:none;max-width:none;font-size:14px;font-weight:500;padding:7px 12px 7px 40px;background:rgba(255,250,240,.94);border-width:2px;pointer-events:auto}
 #bubble.cap::after{display:none}
 #bubble.cap::before{content:"🐺";position:absolute;left:10px;top:6px;font-size:20px}
@@ -1959,7 +1962,23 @@ function drawDish(k, cv){
 }
 let bubbleT = 0;
 $("bubble").addEventListener("click",()=>{ bubbleT=0; $("bubble").classList.remove("on"); });
-function say(text, sec=6){ speak(text); const b=$("bubble"); b.textContent=text; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); bubbleT=sec; }
+const TICKER = () => !(TOUCH || innerWidth<=820);
+const readSec = text => TICKER() ? Math.max(6, text.length/5) : Math.max(5, text.length/9);
+function say(text, sec=6){
+  speak(text); const b=$("bubble"); b.classList.remove("on","cap","tick");
+  if(TICKER()){
+    // จอคอม: แถบเดียว ข้อความเลื่อนช้าๆ ไม่รกจอ
+    b.classList.add("tick"); b.innerHTML='<div class="tkw"><span class="tk"></span></div>';
+    const tk=b.querySelector(".tk"); tk.textContent=text; b.classList.add("on");
+    const over = tk.offsetWidth - b.querySelector(".tkw").clientWidth + 24;
+    if(over>0){
+      const scroll = Math.max(over/45, sec-2.4), total = scroll+2.4;   // ~45 พิกเซล/วินาที
+      tk.animate([{transform:"translateX(0)"},{transform:"translateX(0)",offset:1.1/total},{transform:`translateX(${-over}px)`,offset:(1.1+scroll)/total},{transform:`translateX(${-over}px)`}],{duration:total*1000,fill:"forwards"});
+      sec = total;
+    }
+  } else { b.textContent=text; void b.offsetWidth; b.classList.add("on"); }
+  bubbleT=sec;
+}
 function showDish(k, fromCook){
   const m=MENUS[k]; drawDish(k,$("dsCanvas"));
   $("dsTitle").textContent = fromCook ? `${m.name} เสร็จแล้ว!` : m.name;
@@ -2085,10 +2104,10 @@ function speak(text){
   if(!AU.on.voice || !window.speechSynthesis || !thVoice) return;
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/[!…~]/g," ")); u.lang="th-TH"; u.voice=thVoice; u.rate=1; u.pitch=1.3; u.volume=.9; speechSynthesis.speak(u); }catch(e){}
 }
-function talk(text){ storyTimers.forEach(clearTimeout); storyTimers=[]; say(text, Math.max(5, text.length/9)); }
+function talk(text){ storyTimers.forEach(clearTimeout); storyTimers=[]; say(text, readSec(text)); }
 function tellStory(st){
   storyTimers.forEach(clearTimeout); storyTimers=[]; let at=0;
-  st.forEach(part=>{ const d=Math.max(5, part.length/9); storyTimers.push(setTimeout(()=>say(part,d), at*1000)); at += d+.6; });
+  st.forEach(part=>{ const d=readSec(part); storyTimers.push(setTimeout(()=>say(part,d), at*1000)); at += d+.6; });
   storyTimers.push(setTimeout(()=>{ storyTimers=[]; }, at*1000));
   talkT = at + 30;
 }
@@ -2402,7 +2421,7 @@ function animate(now){
   acc+=dt; if(acc>1){ acc=0; if(state && ENV.rain>.3) state.plots.forEach(p=>{ if(p) p.t -= 600*ENV.rain*acc0; }); refreshPlots(); }
   perfTick(dt);
   if(state){ updateFish(dt,timeU.value); if(!document.querySelector(".modal.on") && bubbleT<=0 && !storyTimers.length){ talkT-=dt; if(talkT<=0){ talkT=rnd(45,75); if(Math.random()<.2) tellStory(pick(STORIES)); else talk(pickFact()); } } }
-  if(bubbleT>0){ bubbleT-=dt; wolf.getWorldPosition(_v); _v.y+=2.3; _v.project(camera); const b=$("bubble"), cap = TOUCH || innerWidth<=820; b.classList.toggle("cap",cap);
+  if(bubbleT>0){ bubbleT-=dt; wolf.getWorldPosition(_v); _v.y+=2.3; _v.project(camera); const b=$("bubble"), cap = !b.classList.contains("tick"); b.classList.toggle("cap",cap);
     if(!cap){ const bw=b.offsetWidth, bh=b.offsetHeight; b.style.left=Math.max(bw/2+8,Math.min(innerWidth-bw/2-10,(_v.x+1)/2*innerWidth))+"px"; b.style.top=Math.max(bh+10,(1-_v.y)/2*innerHeight)+"px"; } if(bubbleT<=0) b.classList.remove("on"); }
   if(steamT>0){ steamT-=dt; } steam.forEach(st=>{ st.userData.t=(st.userData.t+dt*.5)%1; const k=st.userData.t; st.position.set(-.65+Math.sin(k*9+st.id)*.06,1.3+k*.9,0); st.scale.setScalar(.6+k*1.4); st.material.opacity = steamT>0 ? (1-k)*.45 : 0; });
   renderer.render(inside?inScene:scene,camera);
