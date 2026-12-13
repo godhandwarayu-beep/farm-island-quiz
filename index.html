@@ -208,6 +208,8 @@ button.item:hover{border-color:var(--accent)}
   <div class="sell"><div class="ic">🐟</div><div><b>ลูกปลานิล</b><small>ตัวละ 8 เหรียญ · เลี้ยงในบ่อจนโต แล้วจับมาทำอาหารหรือขาย</small></div><div class="bt"><button class="btn" id="buyFry1">ซื้อ 1</button><button class="btn coinb" id="buyFry3">ซื้อ 3</button></div></div>
   <h3>ขายอาหารที่ทำเอง</h3>
   <div id="mkFood"></div>
+  <h3>อัปเกรดบ้านและขยายเกาะ</h3>
+  <div id="mkUp"></div>
   <h3>ซื้อที่ดินขยายฟาร์ม</h3>
   <div id="mkLand"></div>
   <div class="row"><button class="btn" data-close>ปิด</button></div>
@@ -249,7 +251,7 @@ button.item:hover{border-color:var(--accent)}
 </div></div>
 <div class="modal" id="mSleep"><div class="card">
   <h2>นอนพักผ่อน</h2>
-  <p class="sub">นอนหลับจนถึงเช้าวันใหม่ พลังงานจะเต็ม 100 และผักในแปลงจะโตต่อระหว่างที่หลับ</p>
+  <p class="sub">นอนหลับจนถึงเช้าวันใหม่ พลังงานจะเต็ม และผักในแปลงจะโตต่อระหว่างที่หลับ</p>
   <div class="row"><button class="btn" data-close>ยังไม่นอน</button><button class="btn big" id="slYes">นอนเลย</button></div>
 </div></div>
 <div class="modal" id="mBag"><div class="card">
@@ -303,7 +305,10 @@ const CROPS = {
   sunflower:{name:"ทานตะวัน",  ic:"🌻", grow:120, pts:25, yield:3, price:12},
   gold:     {name:"แครอททอง",  ic:"✨", grow:150, pts:50, yield:1, price:60},
   fish:     {name:"ปลานิล",    ic:"🐟", grow:0, pts:0, yield:0, price:18, noPlant:true},
-  honey:    {name:"น้ำผึ้ง",    ic:"🍯", grow:0, pts:0, yield:0, price:15, noPlant:true}
+  honey:    {name:"น้ำผึ้ง",    ic:"🍯", grow:0, pts:0, yield:0, price:15, noPlant:true},
+  mango:    {name:"มะม่วง",     ic:"🥭", grow:0, pts:0, yield:0, price:10, noPlant:true},
+  banana:   {name:"กล้วย",      ic:"🍌", grow:0, pts:0, yield:0, price:6,  noPlant:true},
+  shroom:   {name:"เห็ดนางฟ้า",  ic:"🍄", grow:0, pts:0, yield:0, price:9,  noPlant:true}
 };
 const DECOR = {
   flowers:{name:"แปลงดอกไม้",ic:"🌷"}, fence:{name:"รั้วไม้",ic:"🪵"}, lamp:{name:"โคมไฟสวน",ic:"🏮"},
@@ -323,12 +328,27 @@ const questAt = i => i < QUESTS.length ? QUESTS[i] :
 const PLOT_POS = [];
 for(let r=0;r<4;r++) for(let c=0;c<4;c++) PLOT_POS.push([0.4+(c-1.5)*1.4, 0.9+(r-1.5)*1.4]);
 for(let r=0;r<2;r++) for(let c=0;c<3;c++) PLOT_POS.push([-3.9+(c-1)*1.4, 3.95+(r-.5)*1.4]);
+// เกาะใหม่ (ซื้อได้)
+const ISLANDS = [
+  {id:"orchard", name:"เกาะสวนผลไม้", cx:17.6, cz:-0.5, R:6, price:400, seed:3, bridge:[[7.1,-0.4],[12.7,-0.4]],
+   desc:"แปลงผักเพิ่ม 6 แปลง · ต้นมะม่วงและต้นกล้วย เก็บผลไม้ได้ทุกวัน"},
+  {id:"forest", name:"เกาะป่าชุมชน", cx:-1, cz:18.6, R:6.5, price:700, seed:7, bridge:[[-0.4,6.8],[-0.4,13.1]],
+   desc:"แปลงผักเพิ่ม 8 แปลง · โรงเพาะเห็ด เก็บเห็ดได้ทุกวัน · ป่าชุมชนร่มรื่น"}
+];
+for(let r=0;r<2;r++) for(let c=0;c<3;c++) PLOT_POS.push([17.6+(c-1)*1.4, -1.6+r*1.4]);
+for(let r=0;r<2;r++) for(let c=0;c<4;c++) PLOT_POS.push([-1+(c-1.5)*1.4, 17.9+(r-.5)*1.4]);
+const NPLOTS = PLOT_POS.length;
+const islandOwned = I => state && state.lots.includes("isl_"+I.id);
+const CORR = ISLANDS.map(I=>I.bridge);
+const distSeg = (px,pz,[x1,z1],[x2,z2]) => { const dx=x2-x1, dz=z2-z1, t=Math.max(0,Math.min(1,((px-x1)*dx+(pz-z1)*dz)/(dx*dx+dz*dz))); return Math.hypot(px-(x1+t*dx), pz-(z1+t*dz)); };
 const BASE_PLOTS = [0,1,2,4,5,6,8,9,10];
 const LOTS = [
   {id:"east", name:"ที่ดินฝั่งตะวันออก", plots:[3,7,11], price:40},
   {id:"corner", name:"ที่ดินมุมสวน", plots:[15], price:30},
   {id:"south", name:"ที่ดินฝั่งใต้", plots:[12,13,14], price:80},
-  {id:"field2", name:"ทุ่งใหม่ข้างบ่อบาดาล", plots:[16,17,18,19,20,21], price:180}
+  {id:"field2", name:"ทุ่งใหม่ข้างบ่อบาดาล", plots:[16,17,18,19,20,21], price:180},
+  {id:"isl_orchard", island:true, name:"เกาะสวนผลไม้", plots:[22,23,24,25,26,27], price:0},
+  {id:"isl_forest", island:true, name:"เกาะป่าชุมชน", plots:[28,29,30,31,32,33,34,35], price:0}
 ];
 const lotOf = i => LOTS.find(l=>l.plots.includes(i));
 const owned = i => BASE_PLOTS.includes(i) || state.lots.includes(lotOf(i)?.id);
@@ -336,13 +356,13 @@ const owned = i => BASE_PLOTS.includes(i) || state.lots.includes(lotOf(i)?.id);
 let QBANK = window.DEFAULT_QUESTIONS || [];
 let player = null, state = null, deck = [], pendingAnswers = [];
 const fresh = () => ({v:2,score:0,coins:0,correct:0,total:0,golden:0,questIdx:0,questProg:0,
-  seeds:{carrot:2},crops:{},food:{},energy:100,saved:0,fry:0,pond:[],honeyDay:-99,decor:[],placed:[],decorBag:{},lots:[],plots:Array(22).fill(null),updated:0});
+  seeds:{carrot:2},crops:{},food:{},energy:100,saved:0,fry:0,pond:[],honeyDay:-99,decor:[],placed:[],decorBag:{},lots:[],plots:Array(36).fill(null),houseLv:1,fruitDay:{},shroomDay:-99,updated:0});
 function migrate(s){
   const st = Object.assign(fresh(), s||{});
   st.crops = st.crops||{}; st.lots = st.lots||[]; st.coins = st.coins||0;
   if(!st.v || st.v<2){ const old = st.plots||[]; st.plots = Array(22).fill(null);
     old.forEach((p,i)=>{ if(p && i<9) st.plots[Math.floor(i/3)*4 + i%3] = p; }); st.v = 2; }
-  while(st.plots.length<22) st.plots.push(null);
+  while(st.plots.length<36) st.plots.push(null); st.houseLv = st.houseLv||1; st.fruitDay = st.fruitDay||{}; if(st.shroomDay===undefined) st.shroomDay=-99;
   st.food = st.food||{}; if(typeof st.energy!=="number") st.energy=100; st.saved = st.saved||0; st.fry = st.fry||0; st.pond = st.pond||[]; if(st.honeyDay===undefined) st.honeyDay=-99;
   if(!st.v3){ st.placed = st.placed||[]; st.decorBag = st.decorBag||{};
     (st.decor||[]).forEach((id,i)=>{ if(i<DECOR_SPOTS.length){ const [x,z]=DECOR_SPOTS[i]; st.placed.push({id,x,z,r:Math.atan2(-x,-z)}); } else st.decorBag[id]=(st.decorBag[id]||0)+1; });
@@ -574,7 +594,7 @@ PLOT_POS.forEach(([x,z],i)=>{
 
 /* ---------- บ้าน ---------- */
 const winMat = new THREE.MeshStandardMaterial({color:lin("#bfe6ff"),roughness:.05,metalness:.1,emissive:lin("#ffc864"),emissiveIntensity:0});
-function makeHouse(){
+function makeHouse(lv=1){
   const h = new THREE.Group(), W=2.8, D=2.2, H=1.6;
   h.add(mesh(G.box(W+.2,.25,D+.2), WM.stone, 0,.12,0));
   h.add(mesh(G.box(W,H,D), WM.siding, 0,.25+H/2,0));
@@ -596,9 +616,26 @@ function makeHouse(){
   }
   h.add(mesh(G.box(1.8,.1,.9), WM.wood, 0,.12,D/2+.55));
   h.add(mesh(G.box(.5,.32,.22), "#8fd6c8", .95,.33,D/2+.55));
+  if(lv>=2){ // ระเบียงมีหลังคา + โอ่งเก็บน้ำฝน
+    for(const x of [-.85,.85]) h.add(mesh(G.cyl(.05,.05,1.5,8), WM.wood, x,.9,D/2+.95));
+    const pr = mesh(G.box(2.1,.07,1.0), WM.roof, 0,1.7,D/2+.6); pr.rotation.x=.22; h.add(pr);
+    for(let k=0;k<5;k++) h.add(mesh(G.box(.06,.35,.06), WM.wood, -.85+k*.425,.33,D/2+.98));
+    h.add(mesh(G.box(1.8,.05,.05), WM.wood, 0,.5,D/2+.98));
+    const jar = mesh(G.sph(.34,16), mat("#8a4a28",{roughness:.6}), W/2+.45,.34,.3); jar.scale.set(1,1.15,1); h.add(jar);
+    h.add(mesh(G.cyl(.2,.24,.08,16), mat("#6a3a20"), W/2+.45,.73,.3));
+    h.add(mesh(G.cyl(.03,.03,.9,6), mat("#9aa3ad",{metalness:.5}), W/2+.2,1.3,.3));
+    for(const x of [-1.25,1.25]){ h.add(mesh(G.cyl(.14,.11,.22,10), "#c46a3c", x,.36,D/2+1.1)); const b=mesh(leafGeos[1],leafMat("#4f9e38"),x,.6,D/2+1.1); b.scale.setScalar(.35); h.add(b); }
+  }
+  if(lv>=3){ // แผงโซลาร์เซลล์บนหลังคาด้านหน้า
+    const rise=1.05, half=D/2+.25, ang=Math.atan2(rise,half);
+    const panelTex = tex(128,(g,s)=>{ g.fillStyle="#1d3b6e"; g.fillRect(0,0,s,s); g.strokeStyle="#8fb2e6"; g.lineWidth=2; for(let i=0;i<=4;i++){ g.beginPath(); g.moveTo(i*s/4,0); g.lineTo(i*s/4,s); g.stroke(); g.beginPath(); g.moveTo(0,i*s/4); g.lineTo(s,i*s/4); g.stroke(); } });
+    const pm = new THREE.MeshStandardMaterial({map:panelTex,roughness:.25,metalness:.4});
+    for(const x of [-.7,.7]){ const pnl=mesh(G.box(1.1,.05,.95), pm, x, .25+H+rise*.42+.06, half*.42); pnl.rotation.x=ang; h.add(pnl); }
+    h.add(mesh(G.box(.35,.5,.25), mat("#e9e4da"), -W/2-.3,.5,.5)); h.add(mesh(G.box(.2,.06,.02), mat("#4cd964"), -W/2-.3,.6,.63,false));
+  }
   h.position.set(-4.1,0,-3.3); h.rotation.y=.62; return h;
 }
-world.add(makeHouse()); OBST.push([-4.1,-3.3,1.9]); blob(world,-4.1,-3.3,4.2,3.6,.4,.62);
+let houseObj = makeHouse(1); world.add(houseObj); OBST.push([-4.1,-3.3,1.9]); blob(world,-4.1,-3.3,4.2,3.6,.4,.62);
 
 /* ---------- บ่อน้ำ ---------- */
 const POND = [4.9,-2.9];
@@ -723,7 +760,7 @@ function pine(scale=1){
   PINE_TIERS.forEach(([g,y],k)=>{ const c=mesh(g, pineMat(["#2c6f36","#317a3c","#368442","#3b8d47","#41964d"][k]), 0,y,0); c.rotation.y=k*.7; t.add(c); });
   t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t); return t;
 }
-const blocked = (x,z,m) => inField(x,z,m) || OBST.some(([ox,oz,r])=>Math.hypot(x-ox,z-oz)<r+m);
+const blocked = (x,z,m) => inField(x,z,m) || OBST.some(([ox,oz,r])=>Math.hypot(x-ox,z-oz)<r+m) || CORR.some(sg=>distSeg(x,z,sg[0],sg[1])<1.3+m);
 for(let i=0;i<34;i++){
   const a = i/34*Math.PI*2 + rnd(-.05,.05), r = rnd(6.9,7.5)*edgeR(a);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
@@ -767,7 +804,7 @@ function grassField(N, sample, opts={}){
   const im = new THREE.InstancedMesh(TUFT, grassMat, N), d = new THREE.Object3D(), c = new THREE.Color();
   let n=0, tries=0;
   while(n<N && tries<N*8){ tries++;
-    const [x,z] = sample(); if(!opts.skipCheck && !grassOK(x,z)) continue;
+    const [x,z] = sample(); if(opts.check ? !opts.check(x,z) : (!opts.skipCheck && !grassOK(x,z))) continue;
     const dens = fbm(x*.5+11,z*.5+3); if(Math.random() > .45+dens*.8) continue;
     d.position.set(x,0,z); d.rotation.set(rnd(-.1,.1), rnd(0,6.3), rnd(-.1,.1));
     const sc = rnd(.75,1.2)*(.8+dens*.5); d.scale.set(sc, sc*rnd(.8,1.3), sc); d.updateMatrix(); im.setMatrixAt(n,d.matrix);
@@ -801,12 +838,78 @@ LOTS.forEach(l=>{ lotGrass[l.id] = grassField(l.plots.length*(LOWEND?45:90), ()=
   for(const im of [stems,heads,eyes]){ im.count=n; im.castShadow = im!==stems; im.receiveShadow=true; world.add(im); }
 }
 
+/* ---------- เกาะใหม่ สะพาน และของบนเกาะ ---------- */
+const islandGrounds = [], islandIts = [], islandSigns = [], bridges = [];
+function islandEdge(seed){ return a => 1 + .04*Math.sin(3*a+seed) + .025*Math.sin(7*a+seed*2) + .012*Math.sin(11*a+seed); }
+function bananaTree(){
+  const t=new THREE.Group(); t.add(mesh(G.cyl(.1,.16,1.7,8), mat("#8f9b55"), 0,.85,0));
+  for(let i=0;i<8;i++){ const a=i/8*6.28+rnd(-.2,.2), arm=new THREE.Group(); arm.position.y=1.72; arm.rotation.y=-a;
+    for(let k=0;k<4;k++){ const seg=mesh(G.sph(.3,10), leafMat(k%2?"#5cae3c":"#4f9e38"), .25+k*.32, .12-k*k*.07, 0); seg.scale.set(1.15,.05,.55-k*.06); seg.rotation.z=-.25-k*.28; arm.add(seg); }
+    t.add(arm); }
+  for(let i=0;i<6;i++){ const b=mesh(G.cyl(.04,.03,.24,6), mat("#f2d43b",{roughness:.5}), .2+Math.cos(i)*.07,1.35-Math.floor(i/3)*.14,.05+Math.sin(i)*.07); b.rotation.z=.6; t.add(b); }
+  t.userData.ph=rnd(0,6); swayers.push(t); return t;
+}
+function mushroomHouse(){
+  const h=new THREE.Group(); h.add(mesh(G.box(1.6,1.1,1.2), WM.wood, 0,.55,0));
+  for(const s of [-1,1]){ const r=mesh(G.box(1.8,.06,.8),mat("#7c8f6a"),0,1.3,s*.32); r.rotation.x=s*.55; h.add(r); }
+  h.add(mesh(G.box(.5,.75,.04), mat("#3b2716"), 0,.38,.61));
+  for(let i=0;i<6;i++){ const x=-.55+i*.22; h.add(mesh(G.cyl(.07,.08,.22,8), mat("#f4efe4"), x,.2,.75)); h.add(mesh(G.sph(.06,8), mat("#e9e0cc"), x+.05,.32,.8).sc(1,.45,1)); }
+  return h;
+}
+function buildIsland(I){
+  const E = islandEdge(I.seed), R=I.R, grp=new THREE.Group(); grp.position.set(I.cx,0,I.cz); world.add(grp);
+  const top = new THREE.CircleGeometry(R,96); top.rotateX(-Math.PI/2);
+  { const p=top.attributes.position, uv=top.attributes.uv; for(let i=0;i<p.count;i++){ const x=p.getX(i), z=p.getZ(i), f=E(Math.atan2(z,x)); p.setX(i,x*f); p.setZ(i,z*f); uv.setXY(i,(x*f/8+1)/2,(z*f/8+1)/2); } }
+  const gt = mesh(top, groundTop.material, 0,0,0,false); gt.userData.ground=true; grp.add(gt); islandGrounds.push(gt);
+  { const g=new THREE.CylinderGeometry(R,R*.985,.45,96,2,true), p=g.attributes.position, col=[];
+    for(let i=0;i<p.count;i++){ const x=p.getX(i),z=p.getZ(i),y=p.getY(i),f=E(Math.atan2(z,x)); p.setX(i,x*f); p.setZ(i,z*f); const c=y>.1?lin("#5f9e3a"):y>-.1?lin("#6f6a32"):lin("#7a4f2c"); col.push(c.r,c.g,c.b); }
+    g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals(); grp.add(mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),0,-.22,0,false)); }
+  { const H=R*.7, g=new THREE.ConeGeometry(R*.985,H,56,10,true); g.rotateX(Math.PI); g.translate(0,-H/2-.44,0); const p=g.attributes.position, col=[];
+    for(let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i), z=p.getZ(i), a=Math.atan2(z,x), t=(-.44-y)/H; let f=E(a); if(t>.01) f*=1+(fbm(a*2.2+I.seed,y*.9)-.5)*.55*(.25+t);
+      p.setX(i,x*f); p.setZ(i,z*f); const n=vnoise(a*6+I.seed,y*2), c=new THREE.Color().lerpColors(lin(t<.14?"#7a4f2c":"#8a7a66"),lin(t<.14?"#5e3a1f":"#5b5149"),n*.8+t*.4); col.push(c.r,c.g,c.b); }
+    g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals(); grp.add(mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}),0,0,0,false)); }
+  const isOK = (x,z,m=0) => Math.hypot(x-I.cx,z-I.cz) < R*.93-m && !onPlot(x,z,.05+m) && !OBST.some(([ox,oz,r])=>Math.hypot(x-ox,z-oz)<r*.55+m);
+  // ของบนเกาะ
+  if(I.id==="orchard"){
+    [[15.2,2.5,"mango"],[19.9,2.3,"banana"],[20.6,-3.1,"mango"],[14.4,-3.3,"banana"]].forEach(([x,z,k],j)=>{
+      const tr = k==="mango" ? tree(1.05,"#3f8f35","#f5b82e") : bananaTree(); tr.position.set(x,0,z); tr.rotation.y=rnd(0,6); world.add(tr); OBST.push([x,z,.55]); blob(world,x,z,2.2,2.2,.38);
+      islandIts.push({type:"fruit", isl:I.id, key:"t"+j, kind:k, x, z, obj:tr}); });
+  } else {
+    const mh = mushroomHouse(); mh.position.set(2.6,0,15.4); mh.rotation.y=-.5; world.add(mh); OBST.push([2.6,15.4,1.0]); blob(world,2.6,15.4,2.6,2.2,.38,-.5);
+    islandIts.push({type:"shroom", isl:I.id, x:2.0, z:16.4, obj:mh});
+  }
+  for(let i=0;i<(I.id==="forest"?26:10);i++){ const a=rnd(0,6.28), r=rnd(R*.55,R*.88), x=I.cx+Math.cos(a)*r, z=I.cz+Math.sin(a)*r;
+    if(!isOK(x,z,.9) || CORR.some(sg=>distSeg(x,z,sg[0],sg[1])<1.6)) continue;
+    const tr = (I.id==="forest" && Math.random()<.5) ? pine(rnd(.85,1.2)) : tree(rnd(.8,1.05), pick(["#4f9e38","#5aac42","#438f33"]), I.id==="forest"?0:pick(["#ff9a2e","#e8473a",0]));
+    tr.position.set(x,0,z); tr.rotation.y=rnd(0,6); world.add(tr); OBST.push([x,z,.55]); blob(world,x,z,2.1*tr.scale.x,2.1*tr.scale.x,.36); }
+  grassField(LOWEND?1100:2600, ()=>{ const a=rnd(0,6.283), r=Math.sqrt(Math.random())*R*.96; return [I.cx+Math.cos(a)*r, I.cz+Math.sin(a)*r]; }, {skipCheck:true, check:(x,z)=>isOK(x,z)&&!PATH_PTS.some(()=>false)});
+  // สะพานไม้
+  const [[x1,z1],[x2,z2]] = I.bridge, br = new THREE.Group(), dx=x2-x1, dz=z2-z1, L=Math.hypot(dx,dz), n=Math.ceil(L/.32), ang=Math.atan2(dx,dz);
+  for(let i=0;i<=n;i++){ const t=i/n, pl=mesh(G.box(1.25,.07,.26), WM.wood, x1+dx*t, -.03-Math.sin(t*Math.PI)*.05, z1+dz*t); pl.rotation.y=ang+rnd(-.04,.04); br.add(pl); }
+  for(const sd of [-1,1]){ const ox=Math.cos(ang)*.62*sd, oz=-Math.sin(ang)*.62*sd;
+    for(let i=0;i<=Math.ceil(L/1.4);i++){ const t=i/Math.ceil(L/1.4); br.add(mesh(G.cyl(.04,.05,.7,6), WM.wood, x1+dx*t+ox,.3,z1+dz*t+oz)); }
+    const rope=mesh(G.cyl(.015,.015,L,5), "#e0c88f", (x1+x2)/2+ox,.55,(z1+z2)/2+oz,false); rope.rotation.x=Math.PI/2; rope.rotation.z=0; const rg=new THREE.Group(); rg.add(rope); rope.position.set(0,0,0); rg.position.set((x1+x2)/2+ox,.55,(z1+z2)/2+oz); rg.rotation.y=ang; br.add(rg); }
+  br.visible=false; world.add(br); bridges.push(br); I.br=br;
+  // ป้ายขาย
+  const sg = new THREE.Group(); sg.position.set(x1-Math.cos(ang)*0+dx/L*.2, 0, z1+dz/L*.2);
+  sg.add(mesh(G.box(.08,1.2,.08), WM.wood, -.5,.6,0)); sg.add(mesh(G.box(.08,1.2,.08), WM.wood, .5,.6,0)); sg.rotation.y=ang+Math.PI;
+  const sp = textSprite(`${I.name} ${I.price} เหรียญ`,"#fff3c4","#3b2716",520,96,36); sp.position.y=1.35; sg.add(sp); world.add(sg); I.sign=sg;
+  islandSigns.push({type:"islandsign", isl:I.id, x:x1-dx/L*.4, z:z1-dz/L*.4, obj:sg});
+}
+const onLand = (x,z) => {
+  if(Math.hypot(x,z) < 7.1*edgeR(Math.atan2(z,x))) return true;
+  for(const I of ISLANDS){ if(!islandOwned(I)) continue; if(Math.hypot(x-I.cx,z-I.cz) < (I.R-.75)*islandEdge(I.seed)(Math.atan2(z-I.cz,x-I.cx))) return true; if(distSeg(x,z,I.bridge[0],I.bridge[1])<.55) return true; }
+  return false;
+};
+ISLANDS.forEach(buildIsland);
+function refreshIslands(){ ISLANDS.forEach(I=>{ const own=islandOwned(I); I.br.visible=own; I.sign.visible=!own; }); }
+
 /* ---------- เมฆ ---------- */
 const clouds = [], cloudGeo = lumpy(1,2,.25,4), cloudMat = new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:lin("#ffffff"),emissiveIntensity:.25});
-for(let i=0;i<9;i++){
+for(let i=0;i<12;i++){
   const c = new THREE.Group();
   for(let k=0;k<5;k++){ const m=new THREE.Mesh(cloudGeo,cloudMat); m.position.set(k*1.1-2.2+rnd(-.3,.3),rnd(-.2,.5)*(k%4?1:.3),rnd(-.5,.5)); m.scale.setScalar(rnd(.8,1.5)*(k%4?1:.75)); c.add(m); }
-  const a=rnd(0,6.28), r=rnd(16,26); c.userData={a,r,y:rnd(-7,6)}; c.position.set(Math.cos(a)*r,c.userData.y,Math.sin(a)*r); c.scale.setScalar(rnd(.8,1.4));
+  const a=rnd(0,6.28), r=rnd(30,44); c.userData={a,r,y:rnd(-7,6)}; c.position.set(Math.cos(a)*r,c.userData.y,Math.sin(a)*r); c.scale.setScalar(rnd(.8,1.4));
   scene.add(c); clouds.push(c);
 }
 // กลีบดอกไม้และใบไม้ปลิวตามลม
@@ -958,7 +1061,7 @@ function ghostOf(id){
   return g;
 }
 function placeOK(x,z){
-  if(Math.hypot(x,z) > 6.9*edgeR(Math.atan2(z,x))) return false;
+  if(!onLand(x,z) || CORR.some(sg=>distSeg(x,z,sg[0],sg[1])<.9)) return false;
   if(onPlot(x,z,.35)) return false;
   if(OBST.some(([ox,oz,r])=>Math.hypot(x-ox,z-oz) < r+.3)) return false;
   if(state.placed.some(d=>Math.hypot(d.x-x,d.z-z) < .95)) return false;
@@ -1056,7 +1159,7 @@ addEventListener("keyup",e=>{ if(KEYMAP[e.code]) input.keys.delete(KEYMAP[e.code
 addEventListener("blur",()=>input.keys.clear());
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-const clickables = [groundTop, stall, wolf, decorGroup, pond, ...plots.map(p=>p.g)];
+const clickables = [groundTop, ...islandGrounds, stall, wolf, decorGroup, pond, ...plots.map(p=>p.g)];
 function tap(x,y){
   if(!state) return;
   ndc.set(x/innerWidth*2-1, -(y/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
@@ -1072,11 +1175,11 @@ function tap(x,y){
     }
   }
 }
-const interactables = () => swimming ? [swimExitIt] : inside ? IN_ITEMS : [stallIt, doorIt, pondIt, ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
+const interactables = () => swimming ? [swimExitIt] : inside ? inItems() : [stallIt, doorIt, pondIt, ...islandIts.filter(it=>islandOwned(ISLANDS.find(I=>I.id===it.isl))), ...islandSigns.filter(it=>!islandOwned(ISLANDS.find(I=>I.id===it.isl))), ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
 let near = null;
 function findNear(){
   let best=null, bd=1.05;
-  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:it.type==="door"?.6:it.type==="pond"?.5:it.type==="swimexit"?0:inside?.7:1); if(d<bd){bd=d;best=it;} }
+  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:it.type==="door"?.6:it.type==="pond"?.5:it.type==="fruit"||it.type==="shroom"||it.type==="islandsign"?.75:it.type==="swimexit"?0:inside?.7:1); if(d<bd){bd=d;best=it;} }
   return best;
 }
 function actLabel(it){
@@ -1085,7 +1188,12 @@ function actLabel(it){
   if(it.type==="decor") return [DECOR_USE[state.placed[it.idx]?.id] || "ดู/ย้าย",true];
   if(it.type==="pond") return ["บ่อน้ำ",true];
   if(it.type==="swimexit") return ["ขึ้นจาก\nน้ำ",true];
-  if(it.type==="chair") return ["นั่ง",true];
+  if(it.type==="chair" || it.type==="sofa") return ["นั่ง",true];
+  if(it.type==="fruit") return ["เก็บ\nผลไม้",true];
+  if(it.type==="shroom") return ["เก็บเห็ด",true];
+  if(it.type==="islandsign"){ const I=ISLANDS.find(x=>x.id===it.isl); return [`ซื้อเกาะ\n${I.price} เหรียญ`,true]; }
+  if(it.type==="books") return ["อ่าน\nหนังสือ",true];
+  if(it.type==="computer") return ["ใช้\nคอมพิวเตอร์",true];
   if(it.type==="door") return ["เข้าบ้าน",true];
   if(it.type==="exit") return ["ออกจาก\nบ้าน",true];
   if(it.type==="bed") return ["นอนพัก",true];
@@ -1115,7 +1223,12 @@ function doAction(it=near){
   if(it.type==="decor") return openDecor(it.idx);
   if(it.type==="pond") return openPond();
   if(it.type==="swimexit") return leaveWater();
-  if(it.type==="chair") return sitAt(it.seat[0],it.seat[1],it.rot,it.h);
+  if(it.type==="chair" || it.type==="sofa") return sitAt(it.seat[0],it.seat[1],it.rot,it.h);
+  if(it.type==="fruit") return pickFruit(it);
+  if(it.type==="shroom") return pickShroom();
+  if(it.type==="islandsign") return openIslandBuy(ISLANDS.find(x=>x.id===it.isl));
+  if(it.type==="books") return tellStory(pick(STORIES.concat(BOOKS)));
+  if(it.type==="computer") return startQuiz();
   if(it.type==="door") return enterHouse();
   if(it.type==="exit") return exitHouse();
   if(it.type==="bed") return openM("mSleep");
@@ -1163,9 +1276,9 @@ function moveWolf(dt){
   if(sp>.01){
     const speed = 2.8*sp;
     let nx = wolf.position.x + mx/sp*speed*dt, nz = wolf.position.z + mz/sp*speed*dt;
-    for(const [ox,oz,r] of (inside?IN_OBST:OBST.concat(decorObst))){ const dx=nx-ox, dz=nz-oz, d=Math.hypot(dx,dz), R=r+.25; if(d<R && d>0){ nx=ox+dx/d*R; nz=oz+dz/d*R; } }
+    for(const [ox,oz,r] of (inside?inObst():OBST.concat(decorObst))){ const dx=nx-ox, dz=nz-oz, d=Math.hypot(dx,dz), R=r+.25; if(d<R && d>0){ nx=ox+dx/d*R; nz=oz+dz/d*R; } }
     if(inside){ nx=Math.max(-RW+.35,Math.min(RW-.35,nx)); nz=Math.max(-RD+.35,Math.min(RD-.25,nz)); }
-    else { const a=Math.atan2(nz,nx), lim=7.1*edgeR(a), rr=Math.hypot(nx,nz); if(rr>lim){ nx*=lim/rr; nz*=lim/rr; } }
+    else if(!onLand(nx,nz)){ if(onLand(nx,wolf.position.z)) nz=wolf.position.z; else if(onLand(wolf.position.x,nz)) nx=wolf.position.x; else { nx=wolf.position.x; nz=wolf.position.z; } }
     wolf.position.x=nx; wolf.position.z=nz;
     const ang=Math.atan2(mx,mz); wolf.rotation.y += (((ang-wolf.rotation.y)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*12);
     const ph = t*11*Math.min(1,sp+.3), sg = Math.sin(ph)>0; if(sg!==moveWolf.lastSg){ moveWolf.lastSg=sg; sfx("step"); }
@@ -1321,6 +1434,7 @@ function renderHud(){
 }
 
 /* ---------- ฟาร์ม ---------- */
+const EMAX = () => [100,100,130,160][state&&state.houseLv||1];
 function tired(){ if(state.energy>=5) return false; sfx("nope"); toast("เหนื่อยแล้ว! เข้าบ้านไปกินอาหารหรือนอนพักก่อนนะ"); return true; }
 function useEnergy(n){ state.energy = Math.max(0, state.energy-n); if(state.energy<20 && state.energy+n>=20) setTimeout(()=>toast("พลังงานเหลือน้อย เข้าบ้านไปทำอาหารกินหรือนอนพักนะ"),600); }
 function clickPlot(i){
@@ -1370,7 +1484,14 @@ function openMarket(){
   $("mkFood").innerHTML = foods.length ? foods.map(k=>`<div class="sell"><div class="ic">${MENUS[k].ic}</div><div><b>${MENUS[k].name}</b> ×${state.food[k]}<small>จานละ ${MENUS[k].price} เหรียญ</small></div>
     <div class="bt"><button class="btn coinb" data-food="${k}">ขาย 1</button></div></div>`).join("") : `<p class="note" style="margin:0">ยังไม่มีอาหาร เข้าบ้านไปทำอาหารจากผักที่ปลูกเองได้ แปรรูปแล้วขายได้ราคาดีกว่าขายผักสด</p>`;
   $("mkFood").querySelectorAll("[data-food]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.food; if(!state.food[k]) return; state.food[k]--; state.coins+=MENUS[k].price; sfx("coin"); toast(`ขาย${MENUS[k].name} ได้ ${MENUS[k].price} เหรียญ`); renderHud(); save(); openMarket(); }));
-  $("mkLand").innerHTML = LOTS.map(l=>{ const own=state.lots.includes(l.id);
+  const up = HOUSE_UP[state.houseLv+1], U=[];
+  U.push(up ? `<div class="land"><div><b>🏠 ${up.name}</b><small style="display:block;opacity:.75">${up.desc} · ${up.price} เหรียญ</small></div><button class="btn ${state.coins>=up.price?"green":""}" id="upHouse" ${state.coins>=up.price?"":"disabled"}>อัปเกรด</button></div>`
+             : `<div class="land own"><div><b>🏠 บ้านพอเพียงโซลาร์เซลล์</b><small style="display:block;opacity:.75">อัปเกรดบ้านครบทุกระดับแล้ว</small></div><span>✓</span></div>`);
+  ISLANDS.forEach(I=>{ const own=islandOwned(I); U.push(`<div class="land ${own?"own":""}"><div><b>🏝️ ${I.name}</b><small style="display:block;opacity:.75">${I.desc}${own?" · เป็นของเราแล้ว":` · ${I.price} เหรียญ`}</small></div>${own?"<span>✓</span>":`<button class="btn ${state.coins>=I.price?"green":""}" data-isl="${I.id}" ${state.coins>=I.price?"":"disabled"}>ซื้อเกาะ</button>`}</div>`); });
+  $("mkUp").innerHTML = U.join("");
+  const uh=$("upHouse"); if(uh) uh.onclick=()=>{ upgradeHouse(); openMarket(); };
+  $("mkUp").querySelectorAll("[data-isl]").forEach(b=>b.onclick=()=>{ buyIsland(ISLANDS.find(I=>I.id===b.dataset.isl)); openMarket(); });
+  $("mkLand").innerHTML = LOTS.filter(l=>!l.island).map(l=>{ const own=state.lots.includes(l.id);
     return `<div class="land ${own?"own":""}"><div><b>${l.name}</b><small style="display:block;opacity:.7">${l.plots.length} แปลง${own?" · เป็นของเราแล้ว":` · ${l.price} เหรียญ`}</small></div>
       ${own?"<span>✓</span>":`<button class="btn ${state.coins>=l.price?"green":""}" data-lot="${l.id}" ${state.coins>=l.price?"":"disabled"}>ซื้อ</button>`}</div>`; }).join("");
   $("mkLand").querySelectorAll("[data-lot]").forEach(b=>b.addEventListener("click",()=>{ buyLot(LOTS.find(l=>l.id===b.dataset.lot)); openMarket(); }));
@@ -1531,7 +1652,7 @@ $("bOutYes").addEventListener("click",()=>{ flush(); setTimeout(()=>location.rel
 /* ---------- บันทึก ---------- */
 let saveTimer=null;
 function save(){
-  state.updated=Date.now();
+  state.updated=Date.now(); if(typeof ENV!=="undefined") state.envT=Math.round(ENV.t);
   try{ localStorage.setItem("farm:"+player.id, JSON.stringify(state)); }catch(e){}
   clearTimeout(saveTimer); saveTimer=setTimeout(flush,2500);
 }
@@ -1556,8 +1677,9 @@ async function login(name,cls,no){
   if(CFG.API_URL){ $("loginNote").textContent="กำลังโหลดฟาร์มจาก Google Sheet…";
     try{ const r=await fetch(CFG.API_URL+"?action=load&id="+encodeURIComponent(player.id)); const d=await r.json(); if(d.state) remote=JSON.parse(d.state); }catch(e){} }
   state = migrate((remote && (!local || remote.updated>=local.updated)) ? remote : local);
+  if(state.envT) ENV.t = state.envT;
   try{ localStorage.setItem("farm:last",JSON.stringify({name,cls,no})); }catch(e){}
-  closeM("mLogin"); buildDeck(); renderHud(); refreshPlots(); refreshDecor(); refreshFish();
+  closeM("mLogin"); buildDeck(); renderHud(); refreshPlots(); refreshDecor(); refreshFish(); refreshHouse(); refreshIslands();
   if(nameTag) wolf.remove(nameTag);
   nameTag = textSprite(name,"rgba(255,250,240,.92)","#3b2716",320,96,42); nameTag.position.y=1.85; nameTag.scale.multiplyScalar(.85); wolf.add(nameTag);
   $("sync").textContent = CFG.API_URL ? "เชื่อม Sheet แล้ว" : "บันทึกในเครื่อง";
@@ -1582,6 +1704,8 @@ const MENUS = {
   pumpkinsoup:{name:"แกงจืดฟักทอง", ic:"🍲", need:{pumpkin:1,carrot:1}, en:30, price:40, say:"สายตาและผิวดี เพราะฟักทองมีวิตามินเอสูง แถมย่อยง่ายด้วย", tip:"ฟักทองสดขายได้ 14 เหรียญ แต่ทำเป็นแกงขายได้ 40 เหรียญ นี่คือการแปรรูปเพิ่มมูลค่า"},
   sunseed:{name:"เมล็ดทานตะวันอบ", ic:"🌻", need:{sunflower:2}, en:10, price:36, say:"ร่างกายเติบโตแข็งแรง เพราะเมล็ดทานตะวันมีโปรตีนและวิตามินอี", tip:"เก็บไว้กินได้นาน เป็นอาหารสำรองยามจำเป็น (มีภูมิคุ้มกัน)"},
   fishsteam:{name:"ปลานิลนึ่งผัก", ic:"🐟", need:{fish:1,carrot:1,tomato:1}, en:35, price:45, say:"กล้ามเนื้อแข็งแรง เพราะปลามีโปรตีนสูงและย่อยง่าย", tip:"เลี้ยงปลาในบ่อของเราเอง มีอาหารโปรตีนกินโดยไม่ต้องซื้อ ตามแนวทฤษฎีใหม่"},
+  fruitsalad:{name:"สลัดผลไม้", ic:"🥗", need:{mango:1,banana:2}, en:25, price:34, say:"ผิวพรรณสดใสและขับถ่ายดี เพราะผลไม้มีวิตามินและใยอาหาร", tip:"ปลูกไม้ผลไว้ในสวน มีผลไม้กินทุกฤดู ไม่ต้องซื้อ"},
+  tomyumshroom:{name:"ต้มยำเห็ด", ic:"🍲", need:{shroom:2,tomato:1}, en:22, price:30, say:"ร่างกายแข็งแรง เพราะเห็ดมีโปรตีนและแร่ธาตุ แถมไขมันต่ำ", tip:"เพาะเห็ดเองจากก้อนเชื้อ ใช้พื้นที่น้อย มีกินมีขายทุกวัน"},
   goldcake:{name:"เค้กแครอททอง", ic:"🍰", need:{gold:1,carrot:2}, en:50, price:120, say:"สายตาดี เพราะแครอทมีวิตามินเอ แต่ขนมหวานต้องกินพอประมาณนะ", tip:"ของพิเศษทำนาน ๆ ครั้ง ใช้ของมีค่าอย่างมีเหตุผล"}
 };
 let inside = false;
@@ -1642,7 +1766,19 @@ table.add(mesh(G.cyl(.08,.06,.2,10),"#7fb8ff",0,.88,0)); for(let i=0;i<4;i++) ta
 for(const a of [0,Math.PI]){ const ch=new THREE.Group(); ch.position.set(Math.sin(a)*.95,0,Math.cos(a)*.95); ch.rotation.y=a; ch.add(mesh(G.box(.45,.06,.45),WM.wood,0,.45,0)); ch.add(mesh(G.box(.45,.5,.06),WM.wood,0,.72,.2)); for(const [x,z] of [[-.18,-.18],[.18,-.18],[-.18,.18],[.18,.18]]) ch.add(mesh(G.box(.05,.45,.05),WM.wood,x,.22,z)); table.add(ch); }
 inRoom.add(table);
 // ต้นไม้ในกระถาง และกรอบรูป
-inRoom.add(mesh(G.cyl(.22,.17,.35,14),"#c46a3c",2.9,.17,1.9)); { const b=mesh(leafGeos[0],leafMat("#4f9e38"),2.9,.6,1.9); b.scale.setScalar(.55); inRoom.add(b); }
+inRoom.add(mesh(G.cyl(.22,.17,.35,14),"#c46a3c",-3,.17,2.1)); { const b=mesh(leafGeos[0],leafMat("#4f9e38"),-3,.6,2.1); b.scale.setScalar(.55); inRoom.add(b); }
+// ของในบ้านระดับ 2: ชั้นหนังสือ + โซฟา
+const lv2Room = new THREE.Group(); inRoom.add(lv2Room);
+{ const sh=new THREE.Group(); sh.position.set(-.4,0,-2.25); sh.add(mesh(G.box(1.1,1.9,.38),WM.wood,0,.95,0));
+  for(let r=0;r<4;r++){ sh.add(mesh(G.box(1.0,.04,.34),mat("#7a4f2c"),0,.3+r*.45,.02)); for(let b=0;b<7;b++) if(Math.random()<.85) sh.add(mesh(G.box(.09,rnd(.26,.36),.26),mat(pick(["#e5483b","#3d8be0","#ffd23f","#4fae3d","#b38cff","#ff9a3c"])),-.4+b*.13,.47+r*.45,.04)); }
+  lv2Room.add(sh);
+  const so=new THREE.Group(); so.position.set(2.85,0,1.4); so.rotation.y=-Math.PI/2; so.add(mesh(G.box(1.5,.4,.75),mat("#5fa8a0",{roughness:.9}),0,.25,0)); so.add(mesh(G.box(1.5,.55,.2),mat("#4f938b"),0,.6,-.32));
+  for(const x of [-.72,.72]) so.add(mesh(G.box(.14,.5,.75),mat("#4f938b"),x,.35,0)); for(const x of [-.35,.35]) so.add(mesh(G.box(.62,.12,.6),mat("#f6d38a"),x,.5,.05)); lv2Room.add(so); }
+// ระดับ 3: มุมคอมพิวเตอร์ + จอแสดงไฟจากโซลาร์เซลล์
+const lv3Room = new THREE.Group(); inRoom.add(lv3Room);
+{ const d=new THREE.Group(); d.position.set(2.95,0,-.6); d.rotation.y=-Math.PI/2; d.add(mesh(G.box(1.1,.06,.55),WM.wood,0,.75,0)); for(const x of [-.5,.5]) d.add(mesh(G.box(.05,.75,.5),WM.wood,x,.37,0));
+  d.add(mesh(G.box(.55,.36,.04),mat("#222"),0,1.05,-.15)); const scr=mesh(G.box(.5,.3,.01),new THREE.MeshBasicMaterial({color:lin("#7fd0ff")}),0,1.05,-.125,false); d.add(scr); d.add(mesh(G.box(.06,.15,.06),mat("#333"),0,.85,-.15)); d.add(mesh(G.box(.4,.02,.14),mat("#ddd"),0,.79,.05));
+  lv3Room.add(d); inRoom.add(mesh(G.box(.5,.32,.04),mat("#e9e4da"),1.9,1.6,-RD+.03)); lv3Room.add(mesh(G.box(.36,.06,.01),new THREE.MeshBasicMaterial({color:0x4cd964}),1.9,1.62,-RD+.06,false)); }
 inRoom.add(mesh(G.box(.8,.6,.04),WM.wood,-1.3,1.7,-RD+.03)); inRoom.add(mesh(G.box(.68,.48,.02),"#8fd0ff",-1.3,1.7,-RD+.06,false));
 // ทางออก
 inRoom.add(mesh(G.box(1.1,.03,.6),"#8a5a2e",0,.015,RD-.35,false));
@@ -1653,10 +1789,15 @@ const IN_ITEMS = [
   {type:"pantry", x:-2.4, z:.9, obj:pantry},
   {type:"exit", x:0, z:RD-.45, obj:exitSign},
   {type:"chair", x:.6, z:1.6, seat:[.6,1.3], rot:Math.PI, h:.47, obj:null},
+  {type:"books", lv:2, x:-.4, z:-1.6, obj:null},
+  {type:"sofa", lv:2, x:2.0, z:1.4, seat:[2.8,1.4], rot:-Math.PI/2, h:.45, obj:null},
+  {type:"computer", lv:3, x:2.25, z:-.6, obj:null},
   {type:"chair", x:.6, z:-.9, seat:[.6,-.6], rot:0, h:.47, obj:null}
 ];
 IN_ITEMS.forEach(it=>it.obj && (it.obj.userData.it=it));
-const IN_OBST = [[-2.3,-1.4,.95],[-2.3,-.8,.75],[2.2,-2.05,.55],[1.5,-2.05,.55],[2.9,-2.05,.55],[-3,.9,.55],[-3,.4,.45],[-3,1.4,.45],[.6,.35,.75],[2.9,1.9,.35]];
+const inItems = () => IN_ITEMS.filter(it=>!it.lv || (state && state.houseLv>=it.lv));
+const inObst = () => IN_OBST.concat(state&&state.houseLv>=2?[[-.4,-2.25,.6],[2.85,1.4,.7],[2.85,.9,.5],[2.85,1.9,.5]]:[], state&&state.houseLv>=3?[[2.95,-.6,.6]]:[]);
+const IN_OBST = [[-2.3,-1.4,.95],[-2.3,-.8,.75],[2.2,-2.05,.55],[1.5,-2.05,.55],[2.9,-2.05,.55],[-3,.9,.55],[-3,.4,.45],[-3,1.4,.45],[.6,.35,.75],[-3,2.1,.35]];
 const inClick = [inRoom];
 const doorIt = {type:"door", x:-3.1, z:-1.95, obj:null};
 function fadeDo(text, fn, hold=700){ const f=$("fade"); f.textContent=text||""; f.classList.add("on"); setTimeout(()=>{ fn(); setTimeout(()=>f.classList.remove("on"),hold); },800); }
@@ -1752,6 +1893,19 @@ function drawDish(k, cv){
       for(let i=0;i<5;i++){ const x=cx+R(-100,100), y=cy+R(-34,-20); g.fillStyle="#e5322b"; g.beginPath(); g.moveTo(x,y); g.arc(x,y,12,Math.PI,0); g.fill(); }
       for(let i=0;i<10;i++){ g.strokeStyle="#4fae3d"; g.lineWidth=4; const x=cx+R(-90,80), y=cy+R(-20,10); g.beginPath(); g.moveTo(x,y); g.lineTo(x+R(-14,14),y+R(-4,4)); g.stroke(); }
       steam(cx,cy-60); break; }
+    case "fruitsalad": {
+      ell(cx,cy+30,150,30,"rgba(80,50,20,.18)"); g.fillStyle="#7fc4e8"; g.beginPath(); g.ellipse(cx,cy-10,140,40,0,0,Math.PI); g.bezierCurveTo(cx-130,cy+70,cx+130,cy+70,cx+140,cy-10); g.fill(); ell(cx,cy-10,140,40,"#bfe5f5");
+      for(let i=0;i<10;i++){ const x=cx+R(-110,110), y=cy-14+R(-22,16); g.fillStyle="#f5b82e"; g.fillRect(x-13,y-10,26,20); g.fillStyle="#ffd36b"; g.fillRect(x-13,y-10,26,6); }
+      for(let i=0;i<10;i++) { const x=cx+R(-110,110), y=cy-14+R(-22,16); ell(x,y,13,10,"#fff3b0"); ell(x,y,4,3,"#d9c26a"); }
+      for(let i=0;i<5;i++) ell(cx+R(-100,100),cy-14+R(-20,14),8,4,"#5aaf3d"); break; }
+    case "tomyumshroom": {
+      ell(cx,cy+40,150,30,"rgba(80,50,20,.18)"); g.fillStyle="#ffffff"; g.beginPath(); g.ellipse(cx,cy-20,135,40,0,0,Math.PI); g.bezierCurveTo(cx-130,cy+70,cx+130,cy+70,cx+135,cy-20); g.fill();
+      ell(cx,cy-20,135,40,"#e9e4da"); ell(cx,cy-20,122,33,"#f09a4a");
+      for(let i=0;i<10;i++){ const x=cx+R(-95,95), y=cy-20+R(-18,16); ell(x,y,16,8,"#efe6d6"); ell(x,y-2,12,5,"#fffaf0"); }
+      for(let i=0;i<5;i++){ const x=cx+R(-90,90), y=cy-20+R(-16,14); g.fillStyle="#e5322b"; g.beginPath(); g.moveTo(x,y); g.arc(x,y,10,Math.PI,0); g.fill(); }
+      for(let i=0;i<12;i++) ell(cx+R(-95,95),cy-20+R(-20,20),5,2,"#4fae3d");
+      for(let i=0;i<4;i++){ g.strokeStyle="#d23a2a"; g.lineWidth=4; const x=cx+R(-80,80), y=cy-20+R(-14,14); g.beginPath(); g.moveTo(x,y); g.lineTo(x+14,y-4); g.stroke(); }
+      steam(cx-10,cy-70); break; }
     case "goldcake": {
       plate(cx,cy+10,150);
       g.fillStyle="#e8b46c"; g.beginPath(); g.moveTo(cx-100,cy+10); g.lineTo(cx+90,cy-10); g.lineTo(cx+90,cy-90); g.lineTo(cx-100,cy-70); g.closePath(); g.fill();
@@ -1784,7 +1938,7 @@ function cook(k){
 }
 function openPantry(){
   const have = Object.keys(MENUS).filter(k=>state.food[k]>0);
-  $("ptInfo").textContent = `พลังงาน ${Math.round(state.energy)}/100 · ประหยัดค่าอาหารไปแล้ว ${state.saved} เหรียญ (กินอาหารที่ทำเองแทนการซื้อ)`;
+  $("ptInfo").textContent = `พลังงาน ${Math.round(state.energy)}/${EMAX()} · ประหยัดค่าอาหารไปแล้ว ${state.saved} เหรียญ (กินอาหารที่ทำเองแทนการซื้อ)`;
   $("ptList").innerHTML = have.length ? have.map(k=>{ const m=MENUS[k];
     return `<div class="menu"><div class="ic">${m.ic}</div><div><b>${m.name}</b> ×${state.food[k]}<small>กินได้พลัง +${m.en} · หรือนำไปขายที่ตลาดได้ ${m.price} เหรียญ</small></div>
       <div class="bt" style="display:flex;gap:6px"><button class="btn" data-view="${k}">ดู</button><button class="btn green" data-eat="${k}">กิน</button></div></div>`; }).join("")
@@ -1795,8 +1949,8 @@ function openPantry(){
 }
 function eat(k, fromDish){
   const m=MENUS[k]; if(!state.food[k]) return;
-  if(state.energy>=100){ say("อิ่มแล้ว! กินพอประมาณดีกว่า เก็บไว้กินทีหลังหรือนำไปขายนะ"); if(fromDish) toast(`เก็บ${m.name}ไว้ในตู้กับข้าวแล้ว`); return; }
-  state.food[k]--; state.energy=Math.min(100,state.energy+m.en); state.saved+=m.price; sfx("eat"); wolfJump=1;
+  if(state.energy>=EMAX()){ say("อิ่มแล้ว! กินพอประมาณดีกว่า เก็บไว้กินทีหลังหรือนำไปขายนะ"); if(fromDish) toast(`เก็บ${m.name}ไว้ในตู้กับข้าวแล้ว`); return; }
+  state.food[k]--; state.energy=Math.min(EMAX(),state.energy+m.en); state.saved+=m.price; sfx("eat"); wolfJump=1;
   document.querySelectorAll(".modal.on").forEach(x=>x.id!=="mLogin"&&x.classList.remove("on"));
   say(`อร่อยจังเลย! กินผักแล้วทำให้${m.say}`, 8);
   toast(`พลัง +${m.en} · ประหยัดค่าอาหาร ${m.price} เหรียญ`); renderHud(); save();
@@ -1804,7 +1958,7 @@ function eat(k, fromDish){
 $("slYes").addEventListener("click",()=>{ closeM("mSleep"); sfx("sleep");
   fadeDo("Zzz… หลับฝันดี", ()=>{
     const cyc=(ENV.t%DAY_LEN)/DAY_LEN, add=((1.02-cyc)%1)*DAY_LEN;
-    ENV.t += add; state.plots.forEach(p=>{ if(p) p.t -= add*1000; }); state.energy=100;
+    ENV.t += add; state.plots.forEach(p=>{ if(p) p.t -= add*1000; }); state.energy=EMAX();
     setWeather("clear",true); ENV.cloud=ENV.tc; ENV.rain=ENV.tr; refreshPlots(); renderHud(); save();
     setTimeout(()=>toast("อรุณสวัสดิ์! พลังงานเต็มแล้ว ผักในแปลงก็โตขึ้นด้วย"),900);
   }, 1300); });
@@ -1901,7 +2055,7 @@ function petWolf(){ wolfJump=1; heart.visible=true; heart.userData.t=0; sfx("yip
 
 /* ---------- นั่งพัก ---------- */
 let sitting = null;
-function regen(dt){ if(!state || state.energy>=100) return; regen.acc=(regen.acc||0)+dt; if(regen.acc>2){ regen.acc=0; state.energy=Math.min(100,state.energy+1); renderHud(); if(state.energy%10===0) save(); } }
+function regen(dt){ if(!state || state.energy>=EMAX()) return; regen.acc=(regen.acc||0)+dt; if(regen.acc>2){ regen.acc=0; state.energy=Math.min(EMAX(),state.energy+1); renderHud(); if(state.energy%10===0) save(); } }
 function sitAt(x,z,rot,h){
   goal=null; sitting={h}; wolf.position.set(x,h-.27,z); wolf.rotation.y=rot; lastLabel="";
   toast("นั่งพักแล้ว พลังงานจะค่อย ๆ เพิ่มขึ้น · ขยับจอยเพื่อลุก"); tellStory(pick(STORIES));
@@ -1981,6 +2135,53 @@ function openDecor(idx){
   openM("mDecor");
 }
 
+/* ---------- อัปเกรดบ้าน / ขยายเกาะ / ผลผลิตบนเกาะ ---------- */
+const HOUSE_UP = [null,null,
+  {lv:2, name:"บ้านไม้มีระเบียง", price:250, desc:"ระเบียงมีหลังคา โอ่งเก็บน้ำฝน · ในบ้านมีชั้นหนังสือและโซฟา · พลังงานสูงสุด 130"},
+  {lv:3, name:"บ้านพอเพียงโซลาร์เซลล์", price:600, desc:"แผงโซลาร์เซลล์บนหลังคา ขายไฟได้ 20 เหรียญทุกเช้า · มุมคอมพิวเตอร์ในบ้าน · พลังงานสูงสุด 160"}];
+const BOOKS = [
+  ["หนังสือเรื่อง ปลูกป่า 3 อย่าง ได้ประโยชน์ 4 อย่าง…","ปลูกไม้ใช้สอย ไม้กินได้ และไม้เศรษฐกิจ","จะได้ประโยชน์ทั้ง พอใช้ พอกิน พออยู่ และช่วยอนุรักษ์ดินกับน้ำด้วย"],
+  ["หนังสือเรื่อง พลังงานแสงอาทิตย์…","แผงโซลาร์เซลล์เปลี่ยนแสงแดดเป็นไฟฟ้า ใช้แล้วไม่หมด และไม่ปล่อยควันพิษ","บ้านที่ติดโซลาร์เซลล์จึงประหยัดค่าไฟ และช่วยลดภาวะโลกร้อน"],
+  ["หนังสือเรื่อง น้ำฝนมีค่า…","รองน้ำฝนเก็บไว้ในโอ่งหรือถัง ใช้รดน้ำผักหรือล้างของได้","ช่วยประหยัดน้ำประปา และมีน้ำใช้ช่วงหน้าแล้ง"]
+];
+FACTS.suff.push("ปลูกป่า 3 อย่าง คือ ไม้ใช้สอย ไม้กินได้ ไม้เศรษฐกิจ จะได้ประโยชน์ 4 อย่าง คือ พอใช้ พอกิน พออยู่ และอนุรักษ์ดินกับน้ำ");
+function refreshHouse(){ world.remove(houseObj); houseObj = makeHouse(state.houseLv); world.add(houseObj); lv2Room.visible = state.houseLv>=2; lv3Room.visible = state.houseLv>=3; }
+function upgradeHouse(){
+  const u = HOUSE_UP[state.houseLv+1]; if(!u) return;
+  if(state.coins < u.price){ sfx("nope"); toast(`ต้องมี ${u.price} เหรียญ (ขาดอีก ${u.price-state.coins})`); return; }
+  state.coins -= u.price; state.houseLv = u.lv; state.energy = Math.min(EMAX(), state.energy+30);
+  refreshHouse(); sfx("buy"); wolfJump=1; renderHud(); save();
+  toast(`อัปเกรดเป็น${u.name}แล้ว!`); talk(u.lv===3 ? "บ้านเรามีโซลาร์เซลล์แล้ว! ผลิตไฟฟ้าจากแสงแดด ใช้แล้วไม่หมด และขายไฟได้ทุกเช้าด้วย" : "บ้านใหม่สวยจัง! มีโอ่งรองน้ำฝนไว้ใช้ และมีหนังสือให้อ่านด้วย");
+}
+function openIslandBuy(I){
+  const ok = state.coins >= I.price;
+  $("byTitle").textContent = I.name;
+  $("byText").textContent = `${I.desc} · ราคา ${I.price} เหรียญ (มีอยู่ ${state.coins})` + (ok?"":` · ขาดอีก ${I.price-state.coins} เหรียญ`);
+  $("byRow").innerHTML = `<button class="btn" data-close>ยังก่อน</button>` + (ok ? `<button class="btn big green" id="byYes">ซื้อเกาะ</button>` : `<button class="btn coinb" id="byMarket">ไปตลาด</button>`);
+  $("byRow").querySelector("[data-close]").onclick=()=>closeM("mBuy");
+  if(ok) $("byYes").onclick=()=>{ closeM("mBuy"); buyIsland(I); }; else $("byMarket").onclick=()=>{ closeM("mBuy"); openMarket(); };
+  openM("mBuy");
+}
+function buyIsland(I){
+  if(islandOwned(I) || state.coins < I.price) return;
+  state.coins -= I.price; state.lots.push("isl_"+I.id); refreshIslands(); refreshPlots(); sfx("buy"); wolfJump=1; renderHud(); save();
+  toast(`ซื้อ${I.name}แล้ว! สะพานเชื่อมเกาะพร้อมแล้ว เดินข้ามไปได้เลย`);
+  talk(I.id==="forest" ? "เกาะป่าชุมชนร่มรื่นจัง! "+FACTS.suff[FACTS.suff.length-1] : "เกาะสวนผลไม้! ปลูกไม้ผลไว้ มีผลไม้กินทุกวัน เหลือก็แบ่งขายได้");
+}
+const gameDay = () => Math.floor(ENV.t/DAY_LEN);
+function pickFruit(it){
+  const d=gameDay(); if(state.fruitDay[it.key]===d){ talk("ต้นนี้เก็บไปแล้ววันนี้ ต้องรอให้ผลไม้สุกใหม่พรุ่งนี้นะ"); return; }
+  if(tired()) return; state.fruitDay[it.key]=d; const n = it.kind==="mango"?3:4; state.crops[it.kind]=(state.crops[it.kind]||0)+n; useEnergy(2);
+  sfx("harvest"); wolfJump=1; renderHud(); save(); toast(`เก็บ${CROPS[it.kind].name}ได้ ${n} ผล · ทำสลัดผลไม้หรือขายได้`);
+}
+function pickShroom(){
+  const d=gameDay(); if(state.shroomDay===d){ talk("วันนี้เก็บเห็ดไปแล้ว ก้อนเชื้อเห็ดต้องพักให้ดอกเห็ดงอกใหม่ก่อนนะ"); return; }
+  if(tired()) return; state.shroomDay=d; state.crops.shroom=(state.crops.shroom||0)+3; useEnergy(2); sfx("harvest"); wolfJump=1; renderHud(); save();
+  toast("เก็บเห็ดนางฟ้าได้ 3 ดอก · ทำต้มยำเห็ดหรือขายได้"); talk("เห็ดชอบที่ชื้นและร่ม เพาะในโรงเรือนจากก้อนเชื้อเห็ด ใช้พื้นที่น้อยแต่มีกินทุกวัน");
+}
+let lastIsl = null;
+function islandHere(){ for(const I of ISLANDS) if(Math.hypot(wolf.position.x-I.cx,wolf.position.z-I.cz)<I.R) return I; return null; }
+
 /* ---------- กลางวัน/กลางคืน และสภาพอากาศ ---------- */
 const DAY_LEN = 420; // 1 วันในเกม = 7 นาที
 const ENV = {t:DAY_LEN*.1, cloud:0, rain:0, tc:0, tr:0, storm:false, kind:"clear", next:45, flash:0, nextBolt:4, dir:new THREE.Vector3(.5,.8,.4), day:1, lab:0};
@@ -2022,6 +2223,8 @@ function lightning(){
 }
 function updateEnv(dt,t){
   ENV.t += dt;
+  if(state){ const di=Math.floor(ENV.t/DAY_LEN); if(ENV.lastDay!==undefined && di>ENV.lastDay && state.houseLv>=3){ state.coins+=20; renderHud(); save(); setTimeout(()=>toast("เช้าวันใหม่! ขายไฟฟ้าจากโซลาร์เซลล์ได้ 20 เหรียญ"),1500); } ENV.lastDay=di;
+    if(!inside){ const I=islandHere(); if(I && I!==lastIsl) talk(I.id==="forest" ? "ยินดีต้อนรับสู่เกาะป่าชุมชน! "+FACTS.suff[FACTS.suff.length-1] : "ยินดีต้อนรับสู่เกาะสวนผลไม้! ไปเก็บมะม่วงกับกล้วยกันเถอะ"); lastIsl=I; } }
   const cyc=(ENV.t%DAY_LEN)/DAY_LEN, th = cyc<.7 ? cyc/.7*Math.PI : Math.PI+(cyc-.7)/.3*Math.PI, sh=Math.sin(th), sx=Math.cos(th);
   const day = THREE.MathUtils.smoothstep(sh,-.12,.25), warm = sh>-.25 ? Math.max(0,1-Math.abs(sh)/.38) : 0;
   ENV.day = day;
@@ -2121,6 +2324,7 @@ function animate(){
   if(steamT>0){ steamT-=dt; } steam.forEach(st=>{ st.userData.t=(st.userData.t+dt*.5)%1; const k=st.userData.t; st.position.set(-.65+Math.sin(k*9+st.id)*.06,1.3+k*.9,0); st.scale.setScalar(.6+k*1.4); st.material.opacity = steamT>0 ? (1-k)*.45 : 0; });
   renderer.render(inside?inScene:scene,camera);
 }
+window.__game = {wolf, get state(){ return state; }, onLand: (x,z)=>onLand(x,z)};
 animate();
 $("loading").remove();
 }
