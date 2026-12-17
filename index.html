@@ -1696,7 +1696,7 @@ async function flush(){
   const answers=pendingAnswers.splice(0);
   try{ $("sync").textContent="กำลังบันทึก…";
     const r=await fetchT(CFG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body:JSON.stringify({action:"save",id:player.id,name:player.name,cls:player.cls,no:player.no,score:state.score,correct:state.correct,total:state.total,golden:state.golden,quest:state.questIdx,state:JSON.stringify(state),answers})});
+      body:JSON.stringify({action:"save",id:player.id,name:player.name,cls:player.cls,no:player.no,score:state.score,correct:state.correct,total:state.total,golden:state.golden,quest:state.questIdx,coins:state.coins,house:state.houseLv||1,lands:state.lots.length,cooked:state.cooked||0,state:JSON.stringify(state),answers})});
     const d=await r.json(); if(!d.ok) throw 0; $("sync").textContent="บันทึกลง Sheet แล้ว"; retryN = 0;
     try{ localStorage.removeItem("farm:pending:"+player.id); }catch(e){}
   }catch(e){
@@ -1993,7 +1993,7 @@ let steamT = 0;
 function cook(k){
   const m=MENUS[k]; if(!Object.entries(m.need).every(([c,n])=>(state.crops[c]||0)>=n)) return;
   Object.entries(m.need).forEach(([c,n])=>state.crops[c]-=n);
-  state.food[k]=(state.food[k]||0)+1; useEnergy(1); sfx("cook"); steamT=3; wolfJump=1;
+  state.food[k]=(state.food[k]||0)+1; state.cooked=(state.cooked||0)+1; useEnergy(1); sfx("cook"); steamT=3; wolfJump=1;
   renderHud(); save(); setTimeout(()=>showDish(k,true),250);
 }
 function openPantry(){

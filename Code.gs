@@ -1,6 +1,8 @@
 /**
  * เกาะฟาร์มลอยฟ้า — ฐานข้อมูล Google Sheet
- * วิธีใช้: เปิด Google Sheet ใหม่ > ส่วนขยาย > Apps Script > วางโค้ดนี้
+ * ข้อมูลทั้งหมด (คะแนน เหรียญ แครอททอง ฯลฯ) เก็บในชีต "ฐานข้อมูลเกาะฟาร์มลอยฟ้า (คะแนน เหรียญ)"
+ * ในโฟลเดอร์ Google Drive "เกมปลูกผัก O-NET"
+ * วิธีใช้: เปิดชีตนั้น > ส่วนขยาย > Apps Script > ลบโค้ดเดิม แล้ววางโค้ดนี้
  * 1) เลือกฟังก์ชัน setup แล้วกด "เรียกใช้" (ครั้งแรกจะให้อนุญาตสิทธิ์)
  * 2) การทำให้ใช้งานได้ > การทำให้ใช้งานได้รายการใหม่ > เว็บแอป
  *    เรียกใช้ในฐานะ: ฉัน / ผู้มีสิทธิ์เข้าถึง: ทุกคน
@@ -8,9 +10,17 @@
  */
 
 const SH_Q = 'คำถาม', SH_P = 'ผู้เล่น', SH_A = 'บันทึกการตอบ';
+// ชีตฐานข้อมูลในโฟลเดอร์ "เกมปลูกผัก O-NET"
+const SS_ID = '1oA2DQum-LTykB-rPkJy27SOPa1m5FiEnCPQiZ4oyDVo';
+const P_HEAD = ['รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'คะแนนฟาร์ม', 'เหรียญ', 'แครอททอง', 'ตอบถูก', 'ตอบทั้งหมด', 'ร้อยละถูก', 'เควสที่ผ่าน', 'ระดับบ้าน', 'พื้นที่ที่ซื้อ', 'อาหารที่ทำ', 'อัปเดตล่าสุด', 'ข้อมูลเกม (อย่าแก้)'];
+const STATE_COL = P_HEAD.length;
+function getSS() {
+  try { const a = SpreadsheetApp.getActiveSpreadsheet(); if (a && a.getId() === SS_ID) return a; } catch (e) {}
+  return SpreadsheetApp.openById(SS_ID);
+}
 
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   let q = ss.getSheetByName(SH_Q);
   if (!q) {
     q = ss.insertSheet(SH_Q);
@@ -22,7 +32,8 @@ function setup() {
   let p = ss.getSheetByName(SH_P);
   if (!p) {
     p = ss.insertSheet(SH_P);
-    p.appendRow(['รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'คะแนนฟาร์ม', 'ตอบถูก', 'ตอบทั้งหมด', 'ร้อยละถูก', 'แครอททอง', 'เควสที่ผ่าน', 'อัปเดตล่าสุด', 'ข้อมูลเกม (อย่าแก้)']);
+    p.appendRow(P_HEAD);
+    p.setColumnWidth(STATE_COL, 120);
   }
   let a = ss.getSheetByName(SH_A);
   if (!a) {
@@ -40,7 +51,7 @@ function out(obj) {
 
 function doGet(e) {
   const act = (e.parameter.action || '').toLowerCase();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   if (act === 'questions') {
     const v = ss.getSheetByName(SH_Q).getDataRange().getValues().slice(1);
     const qs = v.filter(r => r[2] && String(r[9]).toUpperCase() !== 'FALSE').map(r => {
@@ -53,7 +64,7 @@ function doGet(e) {
   if (act === 'load') {
     const row = findRow(ss.getSheetByName(SH_P), e.parameter.id);
     if (!row) return out({ ok: true, state: null });
-    return out({ ok: true, state: ss.getSheetByName(SH_P).getRange(row, 12).getValue() || null });
+    return out({ ok: true, state: ss.getSheetByName(SH_P).getRange(row, STATE_COL).getValue() || null });
   }
   if (act === 'board') {
     const v = ss.getSheetByName(SH_P).getDataRange().getValues().slice(1);
@@ -72,10 +83,10 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (d.action !== 'save' || !d.id) return out({ ok: false });
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = getSS();
     const p = ss.getSheetByName(SH_P);
     const pct = d.total ? Math.round(d.correct / d.total * 100) : 0;
-    const values = [d.id, d.name, d.cls, d.no, d.score, d.correct, d.total, pct, d.golden || 0, d.quest || 0, new Date(), d.state];
+    const values = [d.id, d.name, d.cls, d.no, d.score || 0, d.coins || 0, d.golden || 0, d.correct || 0, d.total || 0, pct, d.quest || 0, d.house || 1, d.lands || 0, d.cooked || 0, new Date(), d.state];
     const row = findRow(p, d.id);
     if (row) p.getRange(row, 1, 1, values.length).setValues([values]);
     else p.appendRow(values);
@@ -101,12 +112,12 @@ function findRow(sheet, id) {
  * ระบบจะเพิ่มเฉพาะข้อที่ยังไม่มีในชีต ข้อเดิมที่ครูแก้ไขหรือปิดไว้จะไม่ถูกแตะต้อง
  */
 function addMissingQuestions() {
-  const q = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH_Q);
+  const q = getSS().getSheetByName(SH_Q);
   if (!q) return setup();
   const have = new Set(q.getRange(2, 3, Math.max(1, q.getLastRow() - 1), 1).getValues().map(r => String(r[0]).trim()));
   const rows = DEFAULT_QUESTIONS.filter(r => !have.has(r[2])).map(r => [r[0], r[1], r[2], r[3][0], r[3][1], r[3][2], r[3][3], 'กขคง'[r[4]], r[5], true]);
   if (rows.length) q.getRange(q.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
-  SpreadsheetApp.getActiveSpreadsheet().toast('เพิ่มคำถามใหม่ ' + rows.length + ' ข้อ');
+  Logger.log('เพิ่มคำถามใหม่ ' + rows.length + ' ข้อ');
 }
 
 // ===== คำถามตั้งต้น (ใช้ตอน setup และ addMissingQuestions) =====
