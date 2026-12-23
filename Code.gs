@@ -12,6 +12,12 @@
 const SH_Q = 'คำถาม', SH_P = 'ผู้เล่น', SH_A = 'บันทึกการตอบ';
 // ชีตฐานข้อมูลในโฟลเดอร์ "เกมปลูกผัก O-NET"
 const SS_ID = '1oA2DQum-LTykB-rPkJy27SOPa1m5FiEnCPQiZ4oyDVo';
+// ไฟล์เก็บบันทึกการตอบเก่า (แยกแผ่นงานรายเดือน) ในโฟลเดอร์เดียวกัน
+const ARCHIVE_ID = '1SQ_2Jx5THieW3sJrNuwMhb98WKr9hK5T4EqKpqvz3lM';
+const SH_S = 'สรุปรายคน';
+const LOG_KEEP = 2000;      // เก็บบันทึกการตอบล่าสุดไว้ในชีตหลักกี่แถว
+const LOG_SLACK = 500;      // เกินเท่านี้ค่อยย้ายรอบหนึ่ง (ไม่ต้องย้ายทุกครั้งที่ส่ง)
+const S_HEAD = ['รหัส-หมวด', 'รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'หมวด', 'ตอบถูก', 'ตอบทั้งหมด', 'ร้อยละถูก', 'ตอบล่าสุด'];
 const P_HEAD = ['รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'คะแนนฟาร์ม', 'เหรียญ', 'แครอททอง', 'ตอบถูก', 'ตอบทั้งหมด', 'ร้อยละถูก', 'เควสที่ผ่าน', 'ระดับบ้าน', 'พื้นที่ที่ซื้อ', 'อาหารที่ทำ', 'อัปเดตล่าสุด', 'ข้อมูลเกม (อย่าแก้)'];
 const STATE_COL = P_HEAD.length;
 function getSS() {
@@ -91,13 +97,83 @@ function doPost(e) {
     if (row) p.getRange(row, 1, 1, values.length).setValues([values]);
     else p.appendRow(values);
     const ans = (d.answers || []).slice(0, 50).map(x => [new Date(), d.id, d.name, d.cls, d.no, x.cat, x.q, x.ok ? 'ถูก' : 'ผิด']);
-    if (ans.length) ss.getSheetByName(SH_A).getRange(ss.getSheetByName(SH_A).getLastRow() + 1, 1, ans.length, ans[0].length).setValues(ans);
+    if (ans.length) {
+      const a = ss.getSheetByName(SH_A);
+      a.getRange(a.getLastRow() + 1, 1, ans.length, ans[0].length).setValues(ans);
+      addToSummary(ss, ans);
+      if (a.getLastRow() - 1 > LOG_KEEP + LOG_SLACK) archiveLog();
+    }
     return out({ ok: true });
   } catch (err) {
     return out({ ok: false, error: String(err) });
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/* ---------- สรุปรายคน: ตอบถูก/ทั้งหมด แยกตามหมวด ---------- */
+function catKey(c) { return String(c || '').replace(/\s*\(โจทย์สุ่ม\)\s*$/, '').trim() || 'อื่น ๆ'; }
+function summarySheet(ss) {
+  let s = ss.getSheetByName(SH_S);
+  if (!s) {
+    s = ss.insertSheet(SH_S); s.appendRow(S_HEAD); s.setFrozenRows(1);
+    s.getRange(1, 1, 1, S_HEAD.length).setFontWeight('bold').setBackground('#ffe7cc'); s.hideColumns(1);
+  }
+  return s;
+}
+// rows: [เวลา, id, ชื่อ, ชั้น, เลขที่, หมวด, คำถาม, ผล]
+function addToSummary(ss, rows) {
+  const s = summarySheet(ss), n = s.getLastRow() - 1;
+  const data = n > 0 ? s.getRange(2, 1, n, S_HEAD.length).getValues() : [];
+  const idx = {}; data.forEach((r, i) => { idx[r[0]] = i; });
+  const add = [];
+  rows.forEach(x => {
+    const cat = catKey(x[5]), key = x[1] + '|' + cat, ok = x[7] === 'ถูก' ? 1 : 0;
+    let r;
+    if (key in idx) r = idx[key] < data.length ? data[idx[key]] : add[idx[key] - data.length];
+    else { r = [key, x[1], x[2], x[3], x[4], cat, 0, 0, 0, '']; idx[key] = data.length + add.length; add.push(r); }
+    r[2] = x[2]; r[3] = x[3]; r[4] = x[4];
+    r[6] = Number(r[6]) + ok; r[7] = Number(r[7]) + 1; r[8] = Math.round(r[6] / r[7] * 100); r[9] = x[0];
+  });
+  if (data.length) s.getRange(2, 1, data.length, S_HEAD.length).setValues(data);
+  if (add.length) s.getRange(data.length + 2, 1, add.length, S_HEAD.length).setValues(add);
+}
+
+/* ---------- ย้ายบันทึกการตอบเก่าไปไฟล์คลัง (แผ่นงานรายเดือน) ---------- */
+function archiveLog() {
+  const ss = getSS(), a = ss.getSheetByName(SH_A), n = a.getLastRow() - 1;
+  if (n <= LOG_KEEP) { Logger.log('ยังไม่ต้องย้าย (มี ' + n + ' แถว)'); return 0; }
+  const cnt = n - LOG_KEEP, rows = a.getRange(2, 1, cnt, 8).getValues();
+  const arc = SpreadsheetApp.openById(ARCHIVE_ID), byMonth = {};
+  rows.forEach(r => {
+    const d = r[0] instanceof Date ? r[0] : new Date(r[0]);
+    const k = isNaN(d) ? 'ไม่ทราบวันที่' : Utilities.formatDate(d, 'Asia/Bangkok', 'MM') + '-' + (Number(Utilities.formatDate(d, 'Asia/Bangkok', 'yyyy')) + 543);
+    (byMonth[k] = byMonth[k] || []).push(r);
+  });
+  Object.keys(byMonth).forEach(k => {
+    let sh = arc.getSheetByName('เดือน ' + k);
+    if (!sh) { sh = arc.insertSheet('เดือน ' + k); sh.appendRow(['เวลา', 'รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'หมวด', 'คำถาม', 'ผล']); sh.setFrozenRows(1); sh.getRange(1, 1, 1, 8).setFontWeight('bold').setBackground('#ffe7cc'); }
+    sh.getRange(sh.getLastRow() + 1, 1, byMonth[k].length, 8).setValues(byMonth[k]);
+  });
+  const def = arc.getSheetByName('Sheet1') || arc.getSheetByName('ชีต1') || arc.getSheetByName('แผ่นงาน1');
+  if (def && arc.getSheets().length > 1 && def.getLastRow() === 0) arc.deleteSheet(def);
+  a.deleteRows(2, cnt);
+  Logger.log('ย้ายบันทึกเก่าไปไฟล์คลัง ' + cnt + ' แถว');
+  return cnt;
+}
+
+/**
+ * ทำครั้งเดียว: สร้างแผ่นงาน "สรุปรายคน" จากบันทึกการตอบที่มีอยู่ทั้งหมด แล้วย้ายบันทึกเก่าเข้าคลัง
+ */
+function rebuildSummary() {
+  const ss = getSS(), old = ss.getSheetByName(SH_S);
+  if (old) ss.deleteSheet(old);
+  const a = ss.getSheetByName(SH_A), n = a.getLastRow() - 1;
+  summarySheet(ss);
+  if (n > 0) addToSummary(ss, a.getRange(2, 1, n, 8).getValues());
+  archiveLog();
+  Logger.log('สร้างสรุปรายคนจาก ' + Math.max(0, n) + ' แถว');
 }
 
 function findRow(sheet, id) {
