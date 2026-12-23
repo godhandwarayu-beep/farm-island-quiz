@@ -195,19 +195,19 @@ function textCols(q) { q.getRange(1, 3, q.getMaxRows(), 7).setNumberFormat('@');
  * ซ่อมตัวเลือกที่ชีตแปลงเป็นวันที่/ตัวเลข ให้กลับเป็นข้อความตามคลังคำถามตั้งต้น (ทำครั้งเดียว)
  */
 function fixOptionCells() {
-  const q = getSS().getSheetByName(SH_Q); textCols(q);
+  const q = getSS().getSheetByName(SH_Q);
   const n = q.getLastRow() - 1; if (n < 1) return;
   const v = q.getRange(2, 1, n, 9).getValues(), map = {};
   DEFAULT_QUESTIONS.forEach(r => { map[r[2]] = r; });
+  textCols(q);
   let c = 0;
   v.forEach((r, i) => {
     const d = map[String(r[2]).trim()];
     for (let j = 0; j < 4; j++) {
-      const cell = r[3 + j];
-      if (typeof cell !== 'string') {
-        const fixed = d ? String(d[3][j]) : cellText(cell);
-        q.getRange(i + 2, 4 + j).setValue(fixed); c++;
-      }
+      const cell = r[3 + j], want = d ? String(d[3][j]) : null;
+      const mangled = cell instanceof Date || typeof cell === 'number' || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(cell));
+      if (want !== null && String(cell) !== want && (mangled || /^[\d.,\/\s]+$/.test(want))) { q.getRange(i + 2, 4 + j).setValue(want); c++; }
+      else if (want === null && cell instanceof Date) { q.getRange(i + 2, 4 + j).setValue(cellText(cell)); c++; }
     }
   });
   Logger.log('ซ่อมตัวเลือก ' + c + ' ช่อง');
