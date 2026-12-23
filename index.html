@@ -1554,15 +1554,15 @@ function gradeOk(g,cls){
   if(!s) return true; const m=s.match(/(\d)\s*-\s*(\d)/);
   if(m) return n>=+m[1] && n<=+m[2]; return s.split(/[,\s]+/).map(Number).includes(n);
 }
-const subjOf = cat => /O-NET/i.test(cat) ? "onet" : /วิทยาศาสตร์/.test(cat) ? "sci" : "comp";
-const SUBJ = [["all","ทุกวิชา"],["comp","คอมพิวเตอร์"],["sci","วิทยาศาสตร์"],["onet","O-NET ป.6"]];
-function subjMatch(q,sj){ const g=subjOf(q[1]||""); return sj==="all" || g===sj || (sj==="sci" && g==="onet"); }
+const subjOf = cat => /O-NET\s*คณิต/i.test(cat) ? "onetm" : /O-NET/i.test(cat) ? "onet" : /คณิต/.test(cat) ? "math" : /วิทยาศาสตร์/.test(cat) ? "sci" : "comp";
+const SUBJ = [["all","ทุกวิชา"],["comp","คอมพิวเตอร์"],["sci","วิทยาศาสตร์"],["math","คณิตศาสตร์"],["onet","O-NET วิทย์ ป.6"],["onetm","O-NET คณิต ป.6"]];
+function subjMatch(q,sj){ const g=subjOf(q[1]||""); return sj==="all" || g===sj || (sj==="sci" && g==="onet") || (sj==="math" && g==="onetm"); }
 /* ---------- โจทย์สุ่มสร้างอัตโนมัติ (ตัวเลขเปลี่ยนทุกครั้ง ไม่ซ้ำ) ---------- */
 const ri = (a,b) => a + Math.floor(Math.random()*(b-a+1));
 function mkQ(g, q, ans, wrong, exp, cat="วิทยาการคำนวณ"){
   const opts=[String(ans)], pool=wrong.map(String).filter(w=>w!==String(ans));
   while(opts.length<4 && pool.length){ const w=pool.splice(Math.floor(Math.random()*pool.length),1)[0]; if(!opts.includes(w)) opts.push(w); }
-  let k=1; while(opts.length<4){ const w=String(Number(ans)+k*(k%2?1:-1)*ri(1,3)); if(!opts.includes(w)) opts.push(w); k++; }
+  let k=1; while(opts.length<4 && k<50){ const w=isNaN(Number(ans)) ? String(ans)+" ".repeat(k) : String(Number(ans)+k*(k%2?1:-1)*ri(1,3)); if(!opts.includes(w)) opts.push(w); k++; }
   opts.sort(()=>Math.random()-.5); return [g, cat+" (โจทย์สุ่ม)", q, opts, opts.indexOf(String(ans)), exp];
 }
 const GEN = [
@@ -1578,7 +1578,7 @@ const GEN = [
       return mkQ("4-6",`กำหนด คะแนน = ${st}\nทำซ้ำ ${n} ครั้ง: คะแนน = คะแนน + ${k}\nคะแนนสุดท้ายคือเท่าใด`, v, [st+k, n*k, v+k, v-k], `${st} + (${k} × ${n}) = ${v}`); }],
   ["4-6", ()=>{ const sc=ri(20,100), r=sc>=80?"ดีมาก":sc>=50?"ผ่าน":"ปรับปรุง";
       return mkQ("4-6",`ถ้า คะแนน ≥ 80 แสดง "ดีมาก"\nไม่เช่นนั้น ถ้า คะแนน ≥ 50 แสดง "ผ่าน"\nไม่เช่นนั้น แสดง "ปรับปรุง"\nเมื่อคะแนน = ${sc} จะแสดงอะไร`, r, ["ดีมาก","ผ่าน","ปรับปรุง","ไม่แสดงอะไร"], `${sc} ${sc>=80?"≥ 80":sc>=50?"ไม่ถึง 80 แต่ ≥ 50":"น้อยกว่า 50"} จึงแสดง "${r}"`); }],
-  ["4-6", ()=>{ const x=ri(0,4), y=ri(0,4), R=ri(1,4), U=ri(1,4), L=ri(0,Math.min(2,x+R)), fx=x+R-L, fy=y+U;
+  ["4-6", ()=>{ const x=ri(0,4), y=ri(0,4), R=ri(1,4), U=ri(1,4), L=ri(1,Math.min(2,x+R)), fx=x+R-L, fy=y+U;
       return mkQ("4-6",`ตัวละครอยู่ที่ตำแหน่ง (${x}, ${y}) เดินขวา ${R} ช่อง ขึ้น ${U} ช่อง แล้วเดินซ้าย ${L} ช่อง จะอยู่ที่ตำแหน่งใด`, `(${fx}, ${fy})`, [`(${fy}, ${fx})`,`(${x+R}, ${fy})`,`(${fx}, ${y})`,`(${fx+1}, ${fy-1})`], `แกน x: ${x} + ${R} − ${L} = ${fx} · แกน y: ${y} + ${U} = ${fy}`); }],
   ["4-6", ()=>{ const n=ri(2,16); return mkQ("4-6",`ข้อมูลขนาด ${n} ไบต์ มีกี่บิต`, n*8, [n*4, n*10, n*16, n+8], `1 ไบต์ = 8 บิต ดังนั้น ${n} × 8 = ${n*8} บิต`); }],
   ["4-6", ()=>{ const sides=pick([3,4,5,6,8]), ang=360/sides, nm={3:"สามเหลี่ยม",4:"สี่เหลี่ยม",5:"ห้าเหลี่ยม",6:"หกเหลี่ยม",8:"แปดเหลี่ยม"};
@@ -1589,11 +1589,40 @@ const GEN = [
       return mkQ("4-6",`เรียงตัวเลข ${arr.join(", ")} จากน้อยไปมาก ตัวที่ ${pos+1} คือเลขใด`, so[pos], [...arr.filter(v=>v!==so[pos]), so[pos]+1], `เรียงได้ ${so.join(", ")} ตัวที่ ${pos+1} คือ ${so[pos]}`); }],
   ["4-6", ()=>{ const a=ri(1,20), b=ri(1,20), op=pick([">","<","="]), v = op===">"?a>b:op==="<"?a<b:a===b;
       return mkQ("4-6",`ถ้า a = ${a} และ b = ${b}\nเงื่อนไข a ${op} b เป็นจริงหรือเท็จ`, v?"จริง":"เท็จ", ["จริง","เท็จ","ไม่สามารถบอกได้","ทั้งจริงและเท็จ"], `${a} ${op} ${b} ${v?"เป็นจริง":"เป็นเท็จ"}`); }],
+  /* ----- คณิตศาสตร์ (โจทย์สุ่ม) ----- */
+  ["1-3", ()=>{ const a=ri(11,59), b=ri(11,39); return mkQ("1-3",`${a} + ${b} เท่ากับเท่าใด`, a+b, [a+b+10, a+b-10, a+b+1, a+b-1], `${a} + ${b} = ${a+b}`, "คณิตศาสตร์"); }],
+  ["1-3", ()=>{ const a=ri(30,99), b=ri(11,a-5); return mkQ("1-3",`${a} − ${b} เท่ากับเท่าใด`, a-b, [a-b+10, a-b-1, a+b, a-b+1], `${a} − ${b} = ${a-b}`, "คณิตศาสตร์"); }],
+  ["2-3", ()=>{ const a=ri(2,9), b=ri(2,9); return mkQ("2-3",`${a} × ${b} เท่ากับเท่าใด`, a*b, [a*b+a, a*b-b, a+b, a*(b+1)+1], `${a} × ${b} = ${a*b}`, "คณิตศาสตร์"); }],
+  ["2-3", ()=>{ const b=ri(2,9), c=ri(2,9), a=b*c, it=pick(["แครอท","มะเขือเทศ","ข้าวโพด","ไข่ไก่"]); return mkQ("2-3",`มี${it} ${a} ชิ้น แบ่งใส่ตะกร้า ${b} ใบเท่า ๆ กัน ได้ใบละกี่ชิ้น`, c, [c+1, c-1, a-b, b], `${a} ÷ ${b} = ${c}`, "คณิตศาสตร์"); }],
+  ["1-3", ()=>{ const p=ri(11,89), pay=p<=20?20:p<=50?50:100; return mkQ("1-3",`ซื้อเมล็ดผักราคา ${p} บาท จ่ายธนบัตร ${pay} บาท จะได้เงินทอนกี่บาท`, pay-p, [pay-p+10, pay-p-1, p, pay+p], `${pay} − ${p} = ${pay-p} บาท`, "คณิตศาสตร์"); }],
+  ["1-3", ()=>{ const n=ri(100,999), d=pick([0,1,2]), name=["หน่วย","สิบ","ร้อย"][d], dig=Math.floor(n/10**d)%10, v=dig*10**d; if(!dig) return GEN_MATH_FALLBACK(); return mkQ("1-3",`เลขโดดในหลัก${name}ของ ${n} มีค่าเท่าใด`, v, [dig, dig*10**((d+1)%3), dig*10**((d+2)%3), v+1], `${dig} อยู่หลัก${name} มีค่า ${dig} × ${10**d} = ${v}`, "คณิตศาสตร์"); }],
+  ["4-6", ()=>{ const d=pick([5,6,7,8,9,10,12]), a=ri(1,d-2), b=ri(1,d-a-1); return mkQ("4-6",`${a}/${d} + ${b}/${d} เท่ากับเท่าใด`, `${a+b}/${d}`, [`${a+b}/${d*2}`, `${a*b}/${d}`, `${a+b+1}/${d}`, `${Math.max(1,a+b-1)}/${d}`], `ตัวส่วนเท่ากัน บวกเฉพาะตัวเศษ: ${a} + ${b} = ${a+b} จึงได้ ${a+b}/${d}`, "คณิตศาสตร์"); }],
+  ["4-6", ()=>{ const a=ri(11,99)/10, b=ri(11,99)/10, v=Math.round((a+b)*10)/10, f=x=>x.toFixed(1); return mkQ("4-6",`${f(a)} + ${f(b)} เท่ากับเท่าใด`, f(v), [f(v+1), f(Math.max(0.1,v-0.1)), f(v+0.1), f(v+10)], `ตั้งจุดทศนิยมให้ตรงกัน ${f(a)} + ${f(b)} = ${f(v)}`, "คณิตศาสตร์"); }],
+  ["4-6", ()=>{ const w=ri(3,15), l=ri(w+1,25); return mkQ("4-6",`รูปสี่เหลี่ยมผืนผ้ากว้าง ${w} เมตร ยาว ${l} เมตร มีพื้นที่กี่ตารางเมตร`, w*l, [2*(w+l), w+l, w*l+w, w*l-l], `พื้นที่ = กว้าง × ยาว = ${w} × ${l} = ${w*l} ตร.ม.`, "คณิตศาสตร์"); }],
+  ["4-6", ()=>{ const w=ri(3,15), l=ri(w+1,25); return mkQ("4-6",`แปลงผักรูปสี่เหลี่ยมผืนผ้ากว้าง ${w} เมตร ยาว ${l} เมตร ล้อมรั้วรอบแปลงต้องใช้รั้วยาวกี่เมตร`, 2*(w+l), [w*l, w+l, 2*w+l, 4*l], `ความยาวรอบรูป = 2 × (${w} + ${l}) = ${2*(w+l)} เมตร`, "คณิตศาสตร์"); }],
+  ["4-6", ()=>{ const n=pick([3,4,5]), avg=ri(10,40), arr=Array.from({length:n},()=>avg); for(let i=0;i<n-1;i++){ const k=ri(-6,6); arr[i]+=k; arr[n-1]-=k; } if(arr.some(x=>x<1)) return GEN_MATH_FALLBACK(); return mkQ("4-6",`เก็บไข่ไก่ได้ ${n} วัน จำนวน ${arr.join(", ")} ฟอง เฉลี่ยวันละกี่ฟอง`, avg, [avg*n, avg+1, avg-1, Math.max(...arr)], `รวม ${avg*n} ฟอง ÷ ${n} วัน = ${avg} ฟอง`, "คณิตศาสตร์"); }],
+  ["4-6", ()=>{ const a=ri(2,9), b=ri(2,9), c=ri(2,9); return mkQ("4-6",`กล่องรูปสี่เหลี่ยมมุมฉาก กว้าง ${a} ยาว ${b} สูง ${c} เซนติเมตร มีปริมาตรกี่ลูกบาศก์เซนติเมตร`, a*b*c, [a+b+c, a*b+c, 2*(a*b+b*c+a*c), a*b*c+a], `ปริมาตร = ${a} × ${b} × ${c} = ${a*b*c} ลบ.ซม.`, "คณิตศาสตร์"); }],
+  ["5-6", ()=>{ const a=ri(25,85), b=ri(20,155-a), c=180-a-b; return mkQ("5-6",`รูปสามเหลี่ยมมีมุม ${a}° และ ${b}° มุมที่เหลือมีขนาดกี่องศา`, c, [360-a-b, 180-a, a+b, Math.abs(a-b)], `180° − (${a}° + ${b}°) = ${c}°`, "คณิตศาสตร์"); }],
+  ["4-6", ()=>{ const p=pick([10,20,25,50,75]), base=pick([40,80,120,200,400,600]), v=p*base/100; return mkQ("4-6",`${p}% ของ ${base} เท่ากับเท่าใด`, v, [p, base-v, v*2, v+10], `${p}/100 × ${base} = ${v}`, "คณิตศาสตร์"); }],
+  /* ----- O-NET คณิตศาสตร์ ป.6 (โจทย์สุ่ม) ----- */
+  ["6", ()=>{ const g=pick([2,3,4,5,6]), a=g*ri(2,9), b=g*ri(2,9), gc=gcd(a,b); if(a===b) return GEN_MATH_FALLBACK(); return mkQ("6",`ห.ร.ม. ของ ${a} และ ${b} คือเท่าใด`, gc, [lcm(a,b), gc*2, Math.max(1,gc/2|0)||1, a-b>0?a-b:b-a], `ตัวหารร่วมที่มากที่สุดของ ${a} และ ${b} คือ ${gc}`, "O-NET คณิต ป.6"); }],
+  ["6", ()=>{ const a=pick([4,6,8,9,10,12,15]), b=pick([6,8,9,10,12,14,15,16,18,20]); if(a===b) return GEN_MATH_FALLBACK(); const l=lcm(a,b); return mkQ("6",`กระดิ่งใบแรกดังทุก ${a} นาที ใบที่สองดังทุก ${b} นาที ถ้าดังพร้อมกันตอนนี้ อีกกี่นาทีจะดังพร้อมกันอีกครั้ง`, l, [a*b===l?l*2:a*b, a+b, gcd(a,b), l+a], `ใช้ ค.ร.น. ของ ${a} และ ${b} = ${l} นาที`, "O-NET คณิต ป.6"); }],
+  ["6", ()=>{ const price=pick([200,300,400,500,800,1200]), p=pick([10,15,20,25,30]), off=price*p/100; return mkQ("6",`สินค้าราคา ${price} บาท ลดราคา ${p}% ต้องจ่ายเงินกี่บาท`, price-off, [off, price+off, price-p, price-off+10], `ส่วนลด ${p}% ของ ${price} = ${off} บาท จ่าย ${price} − ${off} = ${price-off} บาท`, "O-NET คณิต ป.6"); }],
+  ["6", ()=>{ const a=ri(2,5), b=ri(a+1,9), k=ri(2,8); return mkQ("6",`อัตราส่วนผักบุ้งต่อคะน้าเป็น ${a} : ${b} ถ้ามีคะน้า ${b*k} ต้น จะมีผักบุ้งกี่ต้น`, a*k, [b*k-a, a*b*k, a*k+k, (b-a)*k], `${b} ส่วน = ${b*k} ต้น ส่วนละ ${k} ต้น ดังนั้น ${a} ส่วน = ${a*k} ต้น`, "O-NET คณิต ป.6"); }],
+  ["6", ()=>{ const a=ri(2,9), x=ri(2,12), b=ri(1,20), c=a*x+b; return mkQ("6",`ถ้า ${a}x + ${b} = ${c} แล้ว x มีค่าเท่าใด`, x, [x+1, x-1, c-b, (c+b)/a%1===0?(c+b)/a:x+2], `${a}x = ${c} − ${b} = ${c-b} ดังนั้น x = ${c-b} ÷ ${a} = ${x}`, "O-NET คณิต ป.6"); }],
+  ["6", ()=>{ const r=7*ri(1,3), area=22*r*r/7, circ=2*22*r/7; return mkQ("6",`วงกลมรัศมี ${r} เซนติเมตร มีพื้นที่กี่ตารางเซนติเมตร (ใช้ π ≈ 22/7)`, area, [circ, area/2, 2*area, r*r], `พื้นที่ = πr² = 22/7 × ${r} × ${r} = ${area} ตร.ซม.`, "O-NET คณิต ป.6"); }],
+  ["6", ()=>{ const a=ri(20,60), b=ri(2,9), c=ri(2,6), d=c*ri(1,5), v=a-b*c+d/c; return mkQ("6",`ผลลัพธ์ของ ${a} − ${b} × ${c} + ${d} ÷ ${c} คือเท่าใด`, v, [(a-b)*c+d/c, a-b*c+d, (a-b*c+d)/c, v+b], `ทำคูณและหารก่อน: ${a} − ${b*c} + ${d/c} = ${v}`, "O-NET คณิต ป.6"); }],
+  ["6", ()=>{ const f=pick([[1,4],[1,2],[3,4],[1,3],[1,6],[1,8]]), deg=360*f[0]/f[1]; return mkQ("6",`ในแผนภูมิรูปวงกลม ข้อมูลที่คิดเป็น ${f[0]}/${f[1]} ของทั้งหมด มีขนาดมุมที่จุดศูนย์กลางกี่องศา`, deg, [180, 90, 360-deg, deg/2].filter(v=>v!==deg), `${f[0]}/${f[1]} × 360° = ${deg}°`, "O-NET คณิต ป.6"); }],
   ["4-6", ()=>{ const a=ri(0,1)===1, b=ri(0,1)===1, op=pick(["AND","OR"]), v=op==="AND"?a&&b:a||b, T=x=>x?"จริง":"เท็จ";
       return mkQ("4-6",`ถ้าเงื่อนไข A เป็น${T(a)} และเงื่อนไข B เป็น${T(b)}\nA ${op} B ให้ผลเป็นอะไร`, T(v), ["จริง","เท็จ","ไม่สามารถบอกได้","ขึ้นอยู่กับตัวแปร"], `${op==="AND"?"AND เป็นจริงเมื่อทั้งสองเป็นจริงเท่านั้น":"OR เป็นจริงเมื่อมีอย่างน้อยหนึ่งเงื่อนไขเป็นจริง"}`); }]
 ];
-function genQuestion(){
-  const n = parseInt(String(player.cls).replace(/\D/g,""))||6, ok = GEN.filter(([g])=>gradeOk(g,player.cls));
+const gcd = (a,b) => b ? gcd(b, a%b) : a, lcm = (a,b) => a/gcd(a,b)*b;
+function GEN_MATH_FALLBACK(){ const a=ri(2,9), b=ri(2,9); return mkQ("1-6",`${a} × ${b} เท่ากับเท่าใด`, a*b, [a*b+a, a+b, a*b-1, a*b+b], `${a} × ${b} = ${a*b}`, "คณิตศาสตร์"); }
+// หมวดของโจทย์สุ่มแต่ละแบบ (อ่านจากตัวอย่างโจทย์ที่สร้างได้ ครั้งเดียว)
+const GEN_SUBJ = GEN.map(([,f])=>{ const seen=new Set(); for(let i=0;i<8;i++){ try{ seen.add(subjOf(f()[1])); }catch(e){} } return ["onetm","math","sci","onet","comp"].find(k=>seen.has(k)) || "comp"; });
+function genQuestion(sj="all"){
+  const ok = GEN.filter(([g],i)=>gradeOk(g,player.cls) && subjMatch([0,GEN_SUBJ[i]==="onetm"?"O-NET คณิต":GEN_SUBJ[i]==="math"?"คณิต":GEN_SUBJ[i]==="sci"?"วิทยาศาสตร์":"วิทยาการ"],sj));
+  if(!ok.length) return null;
   return pick(ok)[1]();
 }
 const SEEN_KEY = () => "farm:seen:"+player.id;
@@ -1609,7 +1638,7 @@ function buildDeck(){
 }
 function renderSubj(){
   const isP6 = /6/.test(player.cls), sj = state.subject || "all";
-  $("qzSubj").innerHTML = SUBJ.filter(([k])=>k!=="onet"||isP6).map(([k,t])=>`<button data-sj="${k}" class="${k===sj?"on":""}">${t}</button>`).join("");
+  $("qzSubj").innerHTML = SUBJ.filter(([k])=>!/^onet/.test(k)||isP6).map(([k,t])=>`<button data-sj="${k}" class="${k===sj?"on":""}">${t}</button>`).join("");
   $("qzSubj").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ if(answered===false && b.dataset.sj===sj) return; state.subject=b.dataset.sj; save(); buildDeck(); startQuiz(); }));
 }
 let cur=null, answered=false;
@@ -1617,7 +1646,8 @@ function startQuiz(){
   if(!state) return;
   if(!deck.length) buildDeck();
   const sj = state.subject || "all";
-  cur = (Math.random() < (sj==="comp"?.45:sj==="all"?.25:0)) ? genQuestion() : deck.pop(); answered=false; markSeen(cur[2]);
+  const gp = {comp:.45, math:.5, onetm:.35, all:.25}[sj] || 0;
+  cur = (Math.random() < gp && genQuestion(sj)) || deck.pop() || genQuestion("all"); answered=false; markSeen(cur[2]);
   const order=[0,1,2,3].filter(i=>cur[3][i]!==undefined && cur[3][i]!=="").sort(()=>Math.random()-.5);
   renderSubj(); $("qzCat").textContent = cur[1]||"คำถาม"; $("qzText").textContent = cur[2];
   $("qzOpts").innerHTML = order.map((i,k)=>`<button class="opt" data-i="${i}"><b>${"กขคง"[k]}</b><span>${esc(cur[3][i])}</span></button>`).join("");
