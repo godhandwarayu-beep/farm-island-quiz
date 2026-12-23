@@ -32,7 +32,7 @@ function setup() {
     q = ss.insertSheet(SH_Q);
     q.appendRow(['ระดับชั้น', 'หมวด', 'คำถาม', 'ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง', 'ข้อที่ถูก (ก/ข/ค/ง)', 'คำอธิบาย', 'ใช้งาน (TRUE/FALSE)']);
     const rows = DEFAULT_QUESTIONS.map(r => [r[0], r[1], r[2], r[3][0], r[3][1], r[3][2], r[3][3], 'กขคง'[r[4]], r[5], true]);
-    q.getRange('A:A').setNumberFormat('@');
+    q.getRange('A:A').setNumberFormat('@'); textCols(q);
     q.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
   }
   let p = ss.getSheetByName(SH_P);
@@ -63,7 +63,7 @@ function doGet(e) {
     const qs = v.filter(r => r[2] && String(r[9]).toUpperCase() !== 'FALSE').map(r => {
       let ans = String(r[7]).trim();
       const idx = 'กขคง'.indexOf(ans) >= 0 ? 'กขคง'.indexOf(ans) : 'ABCD'.indexOf(ans.toUpperCase()) >= 0 ? 'ABCD'.indexOf(ans.toUpperCase()) : (Number(ans) - 1);
-      return [String(r[0]), String(r[1]), String(r[2]), [r[3], r[4], r[5], r[6]].map(String), idx, String(r[8] || '')];
+      return [String(r[0]), String(r[1]), String(r[2]), [r[3], r[4], r[5], r[6]].map(cellText), idx, String(r[8] || '')];
     }).filter(q => q[4] >= 0 && q[4] <= 3);
     return out({ ok: true, questions: qs });
   }
@@ -187,11 +187,38 @@ function findRow(sheet, id) {
  * สำหรับครูที่เคยรัน setup ไปแล้ว: เลือกฟังก์ชันนี้แล้วกด "เรียกใช้" ครั้งเดียว
  * ระบบจะเพิ่มเฉพาะข้อที่ยังไม่มีในชีต ข้อเดิมที่ครูแก้ไขหรือปิดไว้จะไม่ถูกแตะต้อง
  */
+// ชีตชอบแปลง "1/2" เป็นวันที่ — ถ้าเจอวันที่ ให้แปลงกลับเป็นเศษส่วน (วัน/เดือน)
+function cellText(v) { return v instanceof Date ? v.getDate() + '/' + (v.getMonth() + 1) : String(v); }
+// ตั้งคอลัมน์ตัวเลือก/คำอธิบายเป็น "ข้อความธรรมดา" กันชีตแปลงเศษส่วนเป็นวันที่ หรือตัด 0/จุลภาคของตัวเลข
+function textCols(q) { q.getRange(1, 3, q.getMaxRows(), 7).setNumberFormat('@'); }
+/**
+ * ซ่อมตัวเลือกที่ชีตแปลงเป็นวันที่/ตัวเลข ให้กลับเป็นข้อความตามคลังคำถามตั้งต้น (ทำครั้งเดียว)
+ */
+function fixOptionCells() {
+  const q = getSS().getSheetByName(SH_Q); textCols(q);
+  const n = q.getLastRow() - 1; if (n < 1) return;
+  const v = q.getRange(2, 1, n, 9).getValues(), map = {};
+  DEFAULT_QUESTIONS.forEach(r => { map[r[2]] = r; });
+  let c = 0;
+  v.forEach((r, i) => {
+    const d = map[String(r[2]).trim()];
+    for (let j = 0; j < 4; j++) {
+      const cell = r[3 + j];
+      if (typeof cell !== 'string') {
+        const fixed = d ? String(d[3][j]) : cellText(cell);
+        q.getRange(i + 2, 4 + j).setValue(fixed); c++;
+      }
+    }
+  });
+  Logger.log('ซ่อมตัวเลือก ' + c + ' ช่อง');
+}
+
 function addMissingQuestions() {
   const q = getSS().getSheetByName(SH_Q);
   if (!q) return setup();
   const have = new Set(q.getRange(2, 3, Math.max(1, q.getLastRow() - 1), 1).getValues().map(r => String(r[0]).trim()));
   const rows = DEFAULT_QUESTIONS.filter(r => !have.has(r[2])).map(r => [r[0], r[1], r[2], r[3][0], r[3][1], r[3][2], r[3][3], 'กขคง'[r[4]], r[5], true]);
+  textCols(q);
   if (rows.length) q.getRange(q.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
   Logger.log('เพิ่มคำถามใหม่ ' + rows.length + ' ข้อ');
 }
