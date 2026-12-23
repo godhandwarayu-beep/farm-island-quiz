@@ -108,19 +108,30 @@ input,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-rad
 .opt b{flex:none;width:32px;height:32px;border-radius:10px;background:#ffe7cc;display:grid;place-items:center}
 .opt.ok{border-color:var(--ok);background:#e6f7e7}.opt.ok b{background:var(--ok);color:#fff}
 .opt.bad{border-color:var(--bad);background:#fde8e6}.opt.bad b{background:var(--bad);color:#fff}
-.explain{margin-top:12px;padding:10px 12px;border-radius:14px;background:#f4ecdc;font-size:15px;display:none}
+.explain{margin-top:10px;padding:9px 12px;border-radius:14px;background:#f4ecdc;font-size:14px;line-height:1.42;display:none}
 .explain.on{display:block}
+.explain .verdict{font-weight:700;margin-bottom:4px;font-size:15px}
+.explain .warn{background:#fff3d6;border-left:4px solid #f0a020;border-radius:8px;padding:5px 8px;margin:4px 0;font-size:13px}
+.explain .how{font-weight:700;margin-top:4px;font-size:14px}
+.explain ol{margin:3px 0 3px 18px;padding:0}
+.explain ol li{margin:2px 0;line-height:1.4}
+.explain .tip{background:#e8f4ea;border-radius:8px;padding:5px 8px;margin-top:4px;font-size:13px}
+.explain details.moreTip{margin-top:6px;background:#fffaf0;border:2px solid #e6d4b3;border-radius:10px;padding:5px 9px}
+.explain details.moreTip summary{cursor:pointer;font-weight:700;font-size:13px;color:#8a4f16;list-style:none}
+.explain details.moreTip summary::-webkit-details-marker{display:none}
+.explain details.moreTip[open] summary{margin-bottom:4px}
+#mQuiz .card{width:min(620px,100%);max-height:94dvh;padding:14px 16px}
+#mQuiz.answered .q{font-size:16px;margin:6px 0 8px;line-height:1.38}
+#mQuiz.answered .opts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#mQuiz.answered .opt{min-height:36px;padding:5px 8px;font-size:14px;border-width:2px}
+#mQuiz.answered .opt b{width:24px;height:24px;font-size:13px;border-radius:7px}
+#mQuiz.answered .opt:not(.ok):not(.bad){opacity:.48}
+#mQuiz #qzNav{position:sticky;bottom:-14px;background:var(--card);padding:10px 0 4px;margin-top:10px;border-top:2px solid rgba(180,145,100,.22)}
+@media (max-width:480px){ #mQuiz.answered .opts{grid-template-columns:1fr} }
 .avPick{display:flex;gap:10px;margin:4px 0 6px}
 .avPick button{flex:1;border:3px solid var(--line);background:#fffaf0;border-radius:16px;padding:8px 6px;font:inherit;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .avPick button span{font-size:34px;line-height:1.1}
 .avPick button.on{border-color:#f08a24;background:#fff0dc;box-shadow:0 3px 0 rgba(240,138,36,.35)}
-.explain .verdict{font-weight:700;margin-bottom:6px}
-.explain .warn{background:#fff3d6;border-left:4px solid #f0a020;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:14px}
-.explain .how{font-weight:700;margin-top:6px}
-.explain ol{margin:4px 0 4px 20px;padding:0}
-.explain ol li{margin:3px 0;line-height:1.5}
-.explain .tip{background:#e8f4ea;border-radius:8px;padding:6px 9px;margin-top:6px;font-size:14px}
-.explain .cheer{margin-top:6px;font-size:14px;opacity:.85}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
 .item{background:#fff;border:3px solid var(--line);border-radius:16px;padding:8px;text-align:center;font-size:14px}
 .item .ic{font-size:32px;line-height:1.2}
@@ -247,7 +258,11 @@ button.item:hover{border-color:var(--accent)}
 </div></div>
 <div class="modal" id="mDish"><div class="card" style="text-align:center">
   <h2 id="dsTitle">อาหารพร้อมแล้ว!</h2>
-  <canvas id="dsCanvas" width="480" height="340" style="width:100%;max-width:360px;border-radius:18px;background:#fff6e6"></canvas>
+  <div id="dsWrap" style="position:relative;width:100%;max-width:360px;margin:0 auto;border-radius:18px;overflow:hidden;background:#fff6e6">
+    <canvas id="dsCanvas" width="480" height="340" style="width:100%;display:block"></canvas>
+    <canvas id="dsCanvas3d" width="480" height="340" style="width:100%;display:none;cursor:grab;touch-action:none"></canvas>
+    <div id="dsHint3d" style="display:none;position:absolute;bottom:6px;right:10px;font-size:11px;font-weight:700;color:#7a5230;background:rgba(255,250,240,.82);padding:2px 8px;border-radius:99px;pointer-events:none">ลากเพื่อหมุนดู 360°</div>
+  </div>
   <p class="sub" id="dsInfo" style="margin-top:8px"></p>
   <div class="row" id="dsRow"></div>
 </div></div>
@@ -277,8 +292,10 @@ button.item:hover{border-color:var(--accent)}
   <div class="row" id="qsRow" style="flex-direction:column"></div>
   <label style="margin-top:10px">ตัวละคร</label>
   <div class="avPick" id="setAv"><button type="button" data-av="boy"><span>👨‍🌾</span>ผู้ชาย</button><button type="button" data-av="girl"><span>👩‍🌾</span>ผู้หญิง</button></div>
+  <label for="setVoice" style="margin-top:10px">เสียงบรรยายภาษาไทย</label>
+  <div style="display:flex;gap:8px;align-items:center"><select id="setVoice" style="flex:1"></select><button type="button" class="btn" id="btnTestVoice" style="flex:none;padding:9px 12px">🔊 ทดลองฟัง</button></div>
   <p class="note" id="qsInfo"></p>
-  <div class="row"><button class="btn" data-close>ปิด</button></div>
+  <div class="row"><button type="button" class="btn" id="btnForceUpd" style="font-size:14px">🔄 อัปเดตเวอร์ชันใหม่</button><button class="btn" data-close>ปิด</button></div>
 </div></div>
 <div class="modal" id="mBag"><div class="card">
   <h2>กระเป๋าของฉัน</h2>
@@ -312,8 +329,11 @@ button.item:hover{border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>if(!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script>if(!window.THREE) document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>if(window.THREE && !THREE.GLTFLoader) document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"><\/script>');</script>
 <script src="config.js"></script>
 <script src="questions.js"></script>
+<script src="audio/voices.js"></script>
 <script>
 {
 if(!window.THREE){ const l=document.getElementById("loading"); l.innerHTML='<div style="text-align:center;padding:20px">โหลดเกมไม่สำเร็จ<br><small style="font-weight:400">ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</small><br><button class="btn big" style="margin-top:12px" onclick="location.reload()">ลองใหม่</button></div>'; throw new Error("three.js not loaded"); }
@@ -621,9 +641,9 @@ const soilGeo = G.box(1.12,.22,1.12), plankGeo = G.box(1.3,.18,.1), furrowGeo = 
 PLOT_POS.forEach(([x,z],i)=>{
   const g = new THREE.Group(); g.position.set(x,0,z);
   const open = new THREE.Group(), lock = new THREE.Group();
-  const soil = mesh(soilGeo, WM.soil, 0,.08,0, false); open.add(soil);
-  for(let k=0;k<3;k++) open.add(mesh(furrowGeo, "#4b2b13", 0,.2,-.36+k*.36, false));
-  for(let s=0;s<4;s++){ const p = mesh(plankGeo, WM.wood, 0,.09,0); p.rotation.y = s*Math.PI/2; p.translateZ(.6); open.add(p); }
+  const soil = mesh(soilGeo, WM.soil, 0,.08,0, false); soil.userData.oldBed=true; open.add(soil);
+  for(let k=0;k<3;k++){ const fw = mesh(furrowGeo, "#4b2b13", 0,.2,-.36+k*.36, false); fw.userData.oldBed=true; open.add(fw); }
+  for(let s=0;s<4;s++){ const p = mesh(plankGeo, WM.wood, 0,.09,0); p.rotation.y = s*Math.PI/2; p.translateZ(.6); p.userData.oldBed=true; open.add(p); }
   for(let k=0;k<4;k++) lock.add(mesh(G.cyl(.025,.03,.34,6), WM.wood, (k%2?.6:-.6), .17, (k<2?.6:-.6)));
   for(let k=0;k<4;k++){ const rope=mesh(G.cyl(.008,.008,1.2,4), "#e0c88f", 0,.28,0,false); rope.rotation.z=Math.PI/2; const h=new THREE.Group(); h.rotation.y=k*Math.PI/2; rope.position.z=.6; h.add(rope); lock.add(h); }
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.62).rotateX(-Math.PI/2), dirtMat); skirt.position.y=.008; skirt.renderOrder=1; open.add(skirt);
@@ -734,7 +754,260 @@ stall.position.set(STALL[0],0,STALL[1]); stall.rotation.y = -Math.PI/2 - .25; wo
 const stallIt = {type:"stall", x:STALL[0]-1.05, z:STALL[1]+.1, obj:stall}; stall.userData.it = stallIt;
 OBST.push([STALL[0],STALL[1],1.05]);
 
-/* ---------- ต้นไม้ ---------- */
+/* ---------- ต้นไม้ และระบบโหลดโมเดล 3D เสมือนจริง (GLB) ---------- */
+const gltfLoader = THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
+const TREE_SLOTS = [];
+let TREES_GLB = null, CROPS_GLB = null, FOODS_GLB = null, PLOT_BED_GLB = null, ANIMALS_GLB = null;
+const petGroup = new THREE.Group(); world.add(petGroup);
+const farmPets = [], flyingBirds = [];
+function mountPlotBeds(){
+  if(!PLOT_BED_GLB) return;
+  const src = PLOT_BED_GLB.getObjectByName("PlotBed") || PLOT_BED_GLB;
+  plots.forEach(P => {
+    for(let i=P.open.children.length-1; i>=0; i--) if(P.open.children[i].userData.oldBed) P.open.remove(P.open.children[i]);
+    if(!P.open.userData.hasGLBBed){
+      const bed = prepGLB(src.clone(true), false);
+      bed.position.set(0, 0, 0);
+      P.open.add(bed);
+      P.open.userData.hasGLBBed = true;
+    }
+  });
+}
+const PET_SPECS = [
+  {kind:"cat",   node:"Animal_cat",         name:"น้องส้ม",  snd:"meow",  sc:1.05, x:-2.5, z:-2.0, r:2.0, spd:.65, say:["เมี๊ยว~ แมวใช้หนวดวัดความกว้างช่องแคบได้นะ!","เมี๊ยว~ วันนี้แดดอุ่นจัง ขอนอนเล่นแถวบ้านนะ"]},
+  {kind:"dog",   node:"Animal_dog",         name:"น้องโบ้",  snd:"bark",  sc:1.08, x: 1.6, z:-3.2, r:2.2, spd:.95, say:["โฮ่ง! โฮ่ง! สุนัขดมกลิ่นเก่งกว่าคนเป็นหมื่นเท่าเลยนะ","โฮ่ง! มาเล่นด้วยกันเถอะ ช่วยเฝ้าสวนให้แล้วนะ!"]},
+  {kind:"sheep", node:"Animal_sheep",       name:"น้องปุย",  snd:"bleat", sc:1.05, x:-4.7, z: 2.7, r:1.9, spd:.48, say:["แบ๊ะ~ ขนแกะนุ่ม ๆ ใช้ทอเป็นผ้าห่มและเสื้อกันหนาวได้นะ","แบ๊ะ~ หญ้าบนเกาะนี้หวานกรอบอร่อยมากเลย!"]},
+  {kind:"sheep", node:"Animal_sheep",       name:"น้องเมฆ",  snd:"bleat", sc:.94,  x:-3.8, z: 4.1, r:1.7, spd:.45, say:["แบ๊ะ~ แกะชอบอยู่กันเป็นฝูงจะได้ช่วยกันระวังภัยนะ","แบ๊ะ~ อย่าลืมตอบคำถามให้ครบเควสนะ!"]},
+  {kind:"cow",   node:"Animal_cow",         name:"น้องนมสด", snd:"moo",   sc:1.06, x: 0.4, z:-4.9, r:2.0, spd:.42, say:["มอมอ~ นมวัวมีแคลเซียมสูง ช่วยให้กระดูกและฟันแข็งแรงนะ!","มอมอ~ หญ้าสด ๆ ยามเช้าอร่อยที่สุดเลย"]},
+  {kind:"cow",   node:"Animal_cow",         name:"น้องจุด",  snd:"moo",   sc:.96,  x: 2.1, z:-4.7, r:1.8, spd:.38, say:["มอมอ~ วัวเป็นสัตว์เคี้ยวเอื้อง มีกระเพาะตั้ง 4 ส่วนแหนะ!","มอมอ~ ปุ๋ยคอกจากฟาร์มช่วยให้ผักโตงามแบบอินทรีย์ด้วยนะ"]},
+  {kind:"bird",  node:"Animal_bird_blue",   name:"นกฟ้า",   snd:"chirp", sc:.82,  x:-4.3, z:-0.3, r:1.4, spd:.70, say:["จิ๊บ ๆ! นกช่วยกินแมลงศัตรูพืชในแปลงผักได้นะ","จิ๊บ ๆ! อากาศบนเกาะฟาร์มลอยฟ้าสดชื่นจังเลย!"]},
+  {kind:"bird",  node:"Animal_bird_yellow", name:"นกขมิ้น", snd:"chirp", sc:.80,  x: 2.8, z: 3.4, r:1.4, spd:.72, say:["จิ๊บ ๆ! นกช่วยโปรยเมล็ดพันธุ์ให้ต้นไม้ขยายพันธุ์ตามธรรมชาติด้วยนะ","จิ๊บ ๆ! ร้องเพลงให้ต้นผักโตไว ๆ กันเถอะ!"]}
+];
+function spawnFarmAnimals(){
+  if(!ANIMALS_GLB || farmPets.length) return;
+  // 1. Ground Pets (Cat, Dog, Sheep x2, Cow x2, Hopping Birds x2)
+  PET_SPECS.forEach((sp, idx) => {
+    const src = ANIMALS_GLB.getObjectByName(sp.node);
+    if(!src) return;
+    let sx = sp.x, sz = sp.z;
+    if(!petPointOK(sx, sz)){
+      for(let k=0; k<24; k++){
+        const a = k * .52, rr = .6 + (k * .12);
+        const cx = sp.x + Math.cos(a) * rr, cz = sp.z + Math.sin(a) * rr;
+        if(petPointOK(cx, cz)){ sx = cx; sz = cz; break; }
+      }
+    }
+    const grp = new THREE.Group();
+    const m = prepGLB(src.clone(true), false);
+    m.position.set(0, 0, 0); m.scale.setScalar(sp.sc);
+    grp.add(m);
+    grp.position.set(sx, 0, sz);
+    grp.rotation.y = rnd(0, 6.28);
+    const sh = blob(world, sx, sz, sp.kind==="cow"?1.45:sp.kind==="sheep"?1.05:sp.kind==="bird"?0.45:0.85, sp.kind==="cow"?1.45:sp.kind==="sheep"?1.05:sp.kind==="bird"?0.45:0.85, .32);
+    const pet = {
+      ...sp, grp, m, sh,
+      homeX: sx, homeZ: sz, tx: sx, tz: sz,
+      wait: rnd(1, 4), graze: 0, hop: 0, ph: rnd(0, 6.28),
+      head: m.getObjectByName("Head"),
+      tail: m.getObjectByName("Tail"),
+      legs: [m.getObjectByName("LegFL"), m.getObjectByName("LegFR"), m.getObjectByName("LegBL"), m.getObjectByName("LegBR")].filter(Boolean),
+      wings: [m.getObjectByName("WingL"), m.getObjectByName("WingR")].filter(Boolean),
+    };
+    grp.userData.pet = pet;
+    petGroup.add(grp);
+    farmPets.push(pet);
+  });
+  // 2. Playful Flying Birds Flock (6 soaring/flapping songbirds flying around the island!)
+  const birdConfigs = [
+    {node:"Animal_bird_blue",   cx: 0.0, cz: 0.0, rx: 6.2, rz: 5.0, y: 3.6, ampY: .75, spd: .42, ph: 0.0, fig8: false, sc: .92},
+    {node:"Animal_bird_yellow", cx:-1.0, cz:-1.0, rx: 5.2, rz: 6.4, y: 4.3, ampY: .85, spd: .36, ph: 2.1, fig8: true,  sc: .88},
+    {node:"Animal_bird_blue",   cx: 1.5, cz: 0.5, rx: 7.0, rz: 4.4, y: 3.1, ampY: .65, spd: .48, ph: 4.0, fig8: false, sc: .85},
+    {node:"Animal_bird_yellow", cx:-2.0, cz: 1.2, rx: 4.5, rz: 4.8, y: 2.6, ampY: .55, spd: .52, ph: 1.2, fig8: false, sc: .82},
+    {node:"Animal_bird_blue",   cx: 2.5, cz:-2.0, rx: 6.8, rz: 6.2, y: 4.9, ampY: .95, spd: .33, ph: 5.1, fig8: true,  sc: .90},
+    {node:"Animal_bird_blue",   cx: 0.2, cz: 0.4, rx: 3.6, rz: 3.2, y: 2.35,ampY: .45, spd: .58, ph: 3.3, fig8: false, sc: .78},
+  ];
+  birdConfigs.forEach(bc => {
+    const src = ANIMALS_GLB.getObjectByName(bc.node);
+    if(!src) return;
+    const grp = new THREE.Group();
+    const m = prepGLB(src.clone(true), false);
+    m.position.set(0, 0, 0); m.scale.setScalar(bc.sc);
+    grp.add(m);
+    world.add(grp);
+    flyingBirds.push({
+      ...bc, grp, m,
+      wingL: m.getObjectByName("WingL"),
+      wingR: m.getObjectByName("WingR"),
+      tail: m.getObjectByName("Tail"),
+      flapPh: rnd(0, 6.28),
+      prevX: bc.cx, prevY: bc.y, prevZ: bc.cz
+    });
+  });
+}
+function petAnimal(p){
+  p.hop = 1;
+  sfx(p.snd);
+  const label = {meow:"เมี๊ยว~ ❤️", bark:"โฮ่ง! ❤️", bleat:"แบ๊ะ~ ❤️", moo:"มอมอ~ ❤️", chirp:"จิ๊บ ๆ! ❤️"}[p.snd] || "❤️";
+  floatAt(label, p.grp);
+  talk(`${p.name}: ${pick(p.say)}`);
+}
+function petPointOK(x, z){
+  if(!onLand(x, z)) return false;
+  if(onPlot(x, z, .45)) return false;
+  if(inRect(x, z, -4.1, -3.3, .62, -1.8, 1.8, -1.5, 1.9)) return false;
+  if(Math.hypot(x - POND[0], z - POND[1]) < 1.85) return false;
+  if(Math.hypot(x - STALL[0], z - STALL[1]) < 1.75) return false;
+  return !OBST.some(([ox, oz, r]) => Math.hypot(x - ox, z - oz) < r + .35);
+}
+function updateFarmAnimals(dt, t){
+  // Update ground pets
+  for(const p of farmPets){
+    if(p.hop > 0){
+      p.hop = Math.max(0, p.hop - dt * 2.2);
+      p.grp.position.y = Math.sin((1 - p.hop) * Math.PI) * (p.kind==="bird" ? .36 : .28);
+    } else p.grp.position.y = 0;
+
+    // Dog playfully greets player if player walks close!
+    const distW = Math.hypot(wolf.position.x - p.grp.position.x, wolf.position.z - p.grp.position.z);
+    if(p.kind === "dog" && !inside && distW < 2.6 && distW > 1.1 && p.wait > 0.4){
+      const gx = wolf.position.x + (p.grp.position.x - wolf.position.x) / distW * 1.1;
+      const gz = wolf.position.z + (p.grp.position.z - wolf.position.z) / distW * 1.1;
+      if(petPointOK(gx, gz)){ p.tx = gx; p.tz = gz; p.wait = 0; }
+    }
+
+    const dx = p.tx - p.grp.position.x, dz = p.tz - p.grp.position.z, d = Math.hypot(dx, dz);
+    if(d > 0.12){
+      const step = Math.min(d, p.spd * dt);
+      const nx = p.grp.position.x + dx / d * step, nz = p.grp.position.z + dz / d * step;
+      if(petPointOK(nx, nz)){
+        p.grp.position.x = nx; p.grp.position.z = nz;
+      } else { p.tx = p.grp.position.x; p.tz = p.grp.position.z; p.wait = rnd(1.2, 3.0); }
+      const ang = Math.atan2(dx, dz);
+      p.grp.rotation.y += (((ang - p.grp.rotation.y) % 6.2832 + 9.4248) % 6.2832 - 3.1416) * Math.min(1, dt * 6);
+      const ph = t * (p.kind==="cow"?5.2:p.kind==="sheep"?6.4:p.kind==="dog"?10.5:8.5) + p.ph;
+      if(p.legs.length === 4){
+        p.legs[0].rotation.x = Math.sin(ph) * .48;
+        p.legs[1].rotation.x = -Math.sin(ph) * .48;
+        p.legs[2].rotation.x = -Math.sin(ph) * .48;
+        p.legs[3].rotation.x = Math.sin(ph) * .48;
+      }
+      if(p.kind === "bird"){
+        p.grp.position.y = Math.max(p.grp.position.y, Math.abs(Math.sin(ph * 1.3)) * .12);
+        if(p.wings.length === 2){ const fl = Math.sin(ph * 2.6) * .45; p.wings[0].rotation.z = fl; p.wings[1].rotation.z = -fl; }
+      }
+      if(p.head) p.head.rotation.x *= 0.88;
+    } else {
+      p.legs.forEach(l => l.rotation.x *= 0.84);
+      if(p.wings.length === 2){ p.wings[0].rotation.z *= 0.85; p.wings[1].rotation.z *= 0.85; }
+      p.wait -= dt;
+      if(p.head){
+        if((p.kind === "cow" || p.kind === "sheep") && p.graze > 0){
+          p.graze -= dt;
+          p.head.rotation.x += (.55 + Math.sin(t * 7 + p.ph) * .08 - p.head.rotation.x) * .12;
+        } else {
+          p.head.rotation.x *= 0.9;
+          p.head.rotation.y = Math.sin(t * 1.1 + p.ph) * .22;
+        }
+      }
+      if(p.wait <= 0){
+        if((p.kind === "cow" || p.kind === "sheep") && Math.random() < .45){
+          p.graze = rnd(2.2, 4.5); p.wait = p.graze + rnd(.8, 2.0);
+        } else {
+          for(let tries = 0; tries < 8; tries++){
+            const a = rnd(0, 6.283), rr = rnd(.5, p.r);
+            const cx = p.homeX + Math.cos(a) * rr, cz = p.homeZ + Math.sin(a) * rr;
+            if(petPointOK(cx, cz)){ p.tx = cx; p.tz = cz; break; }
+          }
+          p.wait = rnd(1.8, 4.5);
+        }
+      }
+    }
+    if(p.tail){
+      const wSpd = p.kind === "dog" ? 11.0 : p.kind === "cat" ? 3.2 : 4.2;
+      const wAmp = p.kind === "dog" ? .55 : p.kind === "cat" ? .30 : .22;
+      p.tail.rotation.y = Math.sin(t * wSpd + p.ph) * wAmp;
+    }
+    p.sh.position.x = p.grp.position.x; p.sh.position.z = p.grp.position.z;
+  }
+
+  // Update playful flying birds soaring & flapping overhead!
+  for(const b of flyingBirds){
+    const a = t * b.spd + b.ph;
+    const nx = b.cx + (b.fig8 ? Math.sin(a) * b.rx : Math.cos(a) * b.rx);
+    const nz = b.cz + (b.fig8 ? Math.sin(a * 2) * b.rz * .62 : Math.sin(a) * b.rz);
+    const ny = b.y + Math.sin(a * 1.7 + b.ph) * b.ampY + Math.cos(t * 2.2 + b.ph) * .18;
+    const vx = nx - b.prevX, vy = ny - b.prevY, vz = nz - b.prevZ;
+    b.grp.position.set(nx, ny, nz);
+    const spH = Math.hypot(vx, vz);
+    if(spH > 1e-4){
+      const yaw = Math.atan2(vx, vz);
+      b.grp.rotation.y = yaw;
+      b.grp.rotation.x = THREE.MathUtils.clamp(-vy / (spH + .05) * .65, -.42, .42);
+      // Graceful banking tilt into turns
+      b.grp.rotation.z = Math.sin(a * (b.fig8 ? 2 : 1)) * .22;
+    }
+    // Alternate realistic fast flapping bursts & smooth gliding!
+    const glideCycle = Math.sin(t * 1.15 + b.ph * 2.0);
+    const flapAmp = glideCycle > -0.35 ? 0.85 : 0.10;
+    b.flapPh += dt * (glideCycle > -0.35 ? 21.0 : 5.0);
+    const fl = Math.sin(b.flapPh) * flapAmp + (glideCycle <= -0.35 ? 0.14 : 0.0);
+    if(b.wingL) b.wingL.rotation.z = fl;
+    if(b.wingR) b.wingR.rotation.z = -fl;
+    if(b.tail) b.tail.rotation.x = Math.sin(t * 4 + b.ph) * .12;
+    b.prevX = nx; b.prevY = ny; b.prevZ = nz;
+  }
+}
+function prepGLB(root, isFoliage){
+  root.traverse(o => {
+    if(!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    ms.forEach(m => {
+      if(!m) return;
+      if(m.map) m.map.anisotropy = MAXANI;
+      const isGlass = /Glass|Ice/i.test(m.name||"");
+      if(isGlass){ m.transparent = true; m.depthWrite = false; }
+      else if(isFoliage && (m.alphaTest > 0 || (m.transparent && m.map))){
+        m.alphaTest = 0.42; m.transparent = false; m.side = THREE.DoubleSide; m.needsUpdate = true;
+      }
+    });
+  });
+  return root;
+}
+function mountTreeGLB(slot){
+  if(!TREES_GLB) return false;
+  const src = TREES_GLB.getObjectByName(slot.kind);
+  if(!src) return false;
+  while(slot.group.children.length) slot.group.remove(slot.group.children[0]);
+  const clone = prepGLB(src.clone(true), true);
+  clone.position.set(0, 0, 0);
+  if(slot.mul) clone.scale.setScalar(slot.mul);
+  slot.group.add(clone);
+  return true;
+}
+if(gltfLoader){
+  gltfLoader.load("./models/trees.glb?v=2", gltf => {
+    TREES_GLB = gltf.scene;
+    cardMeshes.length = 0;
+    TREE_SLOTS.forEach(s => { if(s.group.parent) mountTreeGLB(s); });
+  }, undefined, e => console.warn("trees.glb fallback:", e));
+  gltfLoader.load("./models/crops.glb?v=2", gltf => {
+    CROPS_GLB = gltf.scene;
+    if(typeof plots !== "undefined"){ plots.forEach(p => { p.stage = -2; }); if(typeof refreshPlots === "function") refreshPlots(); }
+  }, undefined, e => console.warn("crops.glb fallback:", e));
+  gltfLoader.load("./models/foods.glb?v=2", gltf => {
+    FOODS_GLB = gltf.scene;
+    if(typeof updateTableDish === "function") updateTableDish();
+  }, undefined, e => console.warn("foods.glb fallback:", e));
+  gltfLoader.load("./models/plot_bed.glb?v=1", gltf => {
+    PLOT_BED_GLB = gltf.scene;
+    mountPlotBeds();
+  }, undefined, e => console.warn("plot_bed.glb fallback:", e));
+  gltfLoader.load("./models/animals.glb?v=1", gltf => {
+    ANIMALS_GLB = gltf.scene;
+    spawnFarmAnimals();
+  }, undefined, e => console.warn("animals.glb fallback:", e));
+}
 const BLOB_DETAIL = LOWEND ? 2 : 3;
 const leafGeos = [lumpy(.62,BLOB_DETAIL,.32,2), lumpy(.6,BLOB_DETAIL,.36,7), lumpy(.58,BLOB_DETAIL,.4,11), lumpy(.6,BLOB_DETAIL,.3,17)];
 function shadeGeo(g, lo=.6, hi=.5){ const p=g.attributes.position, col=[]; g.computeBoundingBox(); const y0=g.boundingBox.min.y, y1=g.boundingBox.max.y;
@@ -792,7 +1065,10 @@ function tree(scale=1, leaf="#4f9e38", fruit="#ff9a2e"){
   cards.count=n; cards.userData.full=n; cardMeshes.push(cards); cards.castShadow=true; cards.receiveShadow=true; cards.customDepthMaterial=cardDepth; t.add(cards);
   if(fruit) for(let i=0;i<7;i++){ const [cx,cy,cz,r]=pick(C); _v3.set(rnd(-1,1),rnd(-.6,.5),rnd(-1,1)).normalize();
     t.add(mesh(G.sph(.075,10), mat(fruit,{roughness:.45}), cx+_v3.x*r*1.02, cy+_v3.y*r*1.02, cz+_v3.z*r*1.02, false)); }
-  t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t); return t;
+  t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t);
+  const tKind = leaf==="#ffb3d1" ? "Tree_sakura" : fruit==="#f5b82e" ? "Tree_mango" : fruit ? "Tree_fruit" : "Tree_broadleaf";
+  const slot = {group:t, kind:tKind, mul:1.05}; TREE_SLOTS.push(slot); if(TREES_GLB) mountTreeGLB(slot);
+  return t;
 }
 const PINE_TIERS = [[.95,.85,.75],[.8,.8,1.2],[.66,.75,1.6],[.5,.7,1.98],[.32,.6,2.32]].map(([r,h,y],k)=>{
   const g=new THREE.ConeGeometry(r,h,16,3), p=g.attributes.position;
@@ -801,7 +1077,9 @@ const PINE_TIERS = [[.95,.85,.75],[.8,.8,1.2],[.66,.75,1.6],[.5,.7,1.98],[.32,.6
 function pine(scale=1){
   const t = new THREE.Group(); t.add(mesh(trunkGeo(1.1,.15,.07,.03,2), barkM, 0,0,0)); t.add(mesh(G.cyl(.14,.26,.12,9), barkM, 0,.05,0));
   PINE_TIERS.forEach(([g,y],k)=>{ const c=mesh(g, pineMat(["#2c6f36","#317a3c","#368442","#3b8d47","#41964d"][k]), 0,y,0); c.rotation.y=k*.7; t.add(c); });
-  t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t); return t;
+  t.scale.setScalar(scale); t.userData.ph=rnd(0,6); swayers.push(t);
+  const slot = {group:t, kind:"Tree_pine", mul:1.0}; TREE_SLOTS.push(slot); if(TREES_GLB) mountTreeGLB(slot);
+  return t;
 }
 const blocked = (x,z,m) => inField(x,z,m) || OBST.some(([ox,oz,r])=>Math.hypot(x-ox,z-oz)<r+m) || CORR.some(sg=>distSeg(x,z,sg[0],sg[1])<1.3+m);
 for(let i=0;i<34;i++){
@@ -815,8 +1093,11 @@ for(let i=0;i<34;i++){
 for(let i=0;i<26;i++){
   const a=rnd(0,6.28), r=rnd(2,6.6), x=Math.cos(a)*r, z=Math.sin(a)*r;
   if(blocked(x,z,.4)) continue;
-  if(i%2){ const b=mesh(pick(leafGeos), leafMat(pick(["#4f9e38","#5aac42","#6cb84f"])), x,.18,z); b.scale.set(.45,.35,.45); b.position.y=.12; world.add(b); blob(world,x,z,.95,.95,.35);
-    if(Math.random()<.5) for(let k=0;k<4;k++) world.add(mesh(G.sph(.05,6), pick(["#ff6f91","#fff","#ffd84d","#b38cff"]), x+rnd(-.25,.25),.38,z+rnd(-.25,.25),false)); }
+  if(i%2){ const bg=new THREE.Group(); bg.position.set(x,0,z); bg.rotation.y=rnd(0,6);
+    const b=mesh(pick(leafGeos), leafMat(pick(["#4f9e38","#5aac42","#6cb84f"])), 0,.12,0); b.scale.set(.45,.35,.45); bg.add(b);
+    if(Math.random()<.5) for(let k=0;k<4;k++) bg.add(mesh(G.sph(.05,6), pick(["#ff6f91","#fff","#ffd84d","#b38cff"]), rnd(-.25,.25),.38,rnd(-.25,.25),false));
+    world.add(bg); blob(world,x,z,.95,.95,.35);
+    const slot={group:bg, kind:"Bush_real", mul:rnd(.9,1.25)}; TREE_SLOTS.push(slot); if(TREES_GLB) mountTreeGLB(slot); }
   else { const sc=rnd(.8,1.5), s=mesh(pick(stoneGeos), stoneMat, x,.02,z); s.scale.set(sc,sc*.7,sc); s.rotation.y=rnd(0,6); world.add(s); blob(world,x,z,.7*sc,.7*sc,.3); }
 }
 
@@ -890,7 +1171,9 @@ function bananaTree(){
     for(let k=0;k<4;k++){ const seg=mesh(G.sph(.3,10), leafMat(k%2?"#5cae3c":"#4f9e38"), .25+k*.32, .12-k*k*.07, 0); seg.scale.set(1.15,.05,.55-k*.06); seg.rotation.z=-.25-k*.28; arm.add(seg); }
     t.add(arm); }
   for(let i=0;i<6;i++){ const b=mesh(G.cyl(.04,.03,.24,6), mat("#f2d43b",{roughness:.5}), .2+Math.cos(i)*.07,1.35-Math.floor(i/3)*.14,.05+Math.sin(i)*.07); b.rotation.z=.6; t.add(b); }
-  t.userData.ph=rnd(0,6); swayers.push(t); return t;
+  t.userData.ph=rnd(0,6); swayers.push(t);
+  const slot = {group:t, kind:"Tree_banana", mul:1.0}; TREE_SLOTS.push(slot); if(TREES_GLB) mountTreeGLB(slot);
+  return t;
 }
 function mushroomHouse(){
   const h=new THREE.Group(); h.add(mesh(G.box(1.6,1.1,1.2), WM.wood, 0,.55,0));
@@ -1120,11 +1403,62 @@ function makeFarmer(kind){
   const tail = new THREE.Group(); body.add(tail);
   return {body, head, tail, legs, arms, hip:.44, tagY: girl?1.85:2.05};
 }
+const AV_GLB_URLS = { boy: "./models/farmer_boy.glb?v=2", girl: "./models/farmer_girl.glb?v=2" };
+const AV_GLB_CACHE = {};
+let curAvKind = "boy";
+
+function makeFarmerGLB(kind, gltfScene){
+  const girl = kind === "girl";
+  const body = new THREE.Group();
+  const model = gltfScene.clone(true);
+  model.scale.setScalar(1.08);
+  model.traverse(o => {
+    if(o.isMesh){
+      o.castShadow = true;
+      o.receiveShadow = true;
+      if(o.material){
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => { if(m && m.map){ m.map.anisotropy = MAXANI; } });
+      }
+    }
+  });
+  body.add(model);
+  const head = model.getObjectByName("Head") || new THREE.Group();
+  const tail = model.getObjectByName("Tail") || new THREE.Group();
+  const legR = model.getObjectByName("LegR") || new THREE.Group();
+  const legL = model.getObjectByName("LegL") || new THREE.Group();
+  const armR = model.getObjectByName("ArmR") || new THREE.Group();
+  const armL = model.getObjectByName("ArmL") || new THREE.Group();
+  return {body, head, tail, legs:[legR, legL], arms:[armR, armL], hip:.37, tagY: girl?1.90:2.04, isGLB:true, kind};
+}
+function applyAvatarRig(u){
+  if(wolf.userData.body) wolf.remove(wolf.userData.body);
+  wolf.add(u.body);
+  wolf.userData = u;
+  if(nameTag) nameTag.position.y = u.tagY;
+}
+function loadAvatarGLB(kind){
+  if(!gltfLoader || AV_GLB_CACHE[kind] !== undefined) return;
+  AV_GLB_CACHE[kind] = null; // loading in progress
+  gltfLoader.load(AV_GLB_URLS[kind], gltf => {
+    AV_GLB_CACHE[kind] = gltf.scene;
+    if(curAvKind === kind) applyAvatarRig(makeFarmerGLB(kind, gltf.scene));
+  }, undefined, err => {
+    console.warn("GLB avatar fallback:", kind, err);
+    AV_GLB_CACHE[kind] = false;
+  });
+}
 function setAvatar(kind){
   kind = kind==="girl" ? "girl" : "boy";
-  if(wolf.userData.body) wolf.remove(wolf.userData.body);
-  const u = makeFarmer(kind); wolf.add(u.body); u.kind = kind; wolf.userData = u;
-  if(nameTag) nameTag.position.y = u.tagY;
+  curAvKind = kind;
+  if(AV_GLB_CACHE[kind]){
+    applyAvatarRig(makeFarmerGLB(kind, AV_GLB_CACHE[kind]));
+  } else {
+    const u = makeFarmer(kind); u.kind = kind;
+    applyAvatarRig(u);
+    loadAvatarGLB(kind);
+  }
+  loadAvatarGLB(kind==="girl" ? "boy" : "girl");
 }
 
 const wolf = new THREE.Group(); world.add(wolf); let nameTag = null; setAvatar("boy");
@@ -1139,6 +1473,20 @@ ring.position.y=.24; ring.visible=false; world.add(ring);
 const leafM = windify(new THREE.MeshStandardMaterial({color:lin("#4fae3d"),roughness:.85}), .05, .01), stars = [];
 function cropModel(kind,stage){
   const g = new THREE.Group();
+  if(CROPS_GLB){
+    const nodeName = stage===0 ? "Crop_sprout" : stage===1 ? "Crop_growing" : "Crop_" + kind;
+    const src = CROPS_GLB.getObjectByName(nodeName);
+    if(src){
+      const cl = prepGLB(src.clone(true), true);
+      cl.position.set(0, .21, 0);
+      g.add(cl);
+      if(stage===2){
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(.11), new THREE.MeshStandardMaterial({color:lin("#fff27a"),emissive:lin("#ffb800"),emissiveIntensity:1}));
+        star.position.y = kind==="sunflower"?1.95:kind==="corn"?1.58:1.15; star.userData.star=true; g.add(star);
+      }
+      return g;
+    }
+  }
   const spots = [[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]];
   if(stage===0){ for(const [x,z] of spots){ g.add(mesh(G.cone(.04,.16,5),leafM,x,.28,z)); g.add(mesh(G.cone(.04,.14,5),leafM,x+.05,.27,z+.03)); } return g; }
   if(stage===1){ for(const [x,z] of spots) for(let i=0;i<4;i++){ const s=mesh(G.cone(.06,.32,5),leafM,x+Math.cos(i*1.6)*.06,.36,z+Math.sin(i*1.6)*.06); s.rotation.z=Math.cos(i*1.6)*.35; s.rotation.x=Math.sin(i*1.6)*.35; g.add(s);} return g; }
@@ -1339,7 +1687,7 @@ addEventListener("keyup",e=>{ if(KEYMAP[e.code]) input.keys.delete(KEYMAP[e.code
 addEventListener("blur",()=>input.keys.clear());
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-const clickables = [groundTop, ...islandGrounds, stall, wolf, decorGroup, pond, ...plots.map(p=>p.g)];
+const clickables = [groundTop, ...islandGrounds, stall, wolf, petGroup, decorGroup, pond, ...plots.map(p=>p.g)];
 function tap(x,y){
   if(!state) return;
   ndc.set(x/innerWidth*2-1, -(y/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
@@ -1349,22 +1697,24 @@ function tap(x,y){
     let o=h.object;
     while(o){
       if(o===wolf){ petWolf(); return; }
+      if(o.userData.pet){ petAnimal(o.userData.pet); return; }
       if(o.userData.it){ const it=o.userData.it; goal={x:it.x,z:it.z,it}; ring.visible=true; return; }
       if(o.userData.ground){ const p=root.worldToLocal(h.point.clone()); goal={x:p.x,z:p.z,it:null}; return; }
       o=o.parent;
     }
   }
 }
-const interactables = () => swimming ? [swimExitIt] : inside ? inItems() : [stallIt, doorIt, pondIt, ...islandIts.filter(it=>islandOwned(ISLANDS.find(I=>I.id===it.isl))), ...islandSigns.filter(it=>!islandOwned(ISLANDS.find(I=>I.id===it.isl))), ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
+const interactables = () => sitting ? [{type:"standup", x:wolf.position.x, z:wolf.position.z}] : swimming ? [swimExitIt] : inside ? inItems() : [stallIt, doorIt, pondIt, ...islandIts.filter(it=>islandOwned(ISLANDS.find(I=>I.id===it.isl))), ...islandSigns.filter(it=>!islandOwned(ISLANDS.find(I=>I.id===it.isl))), ...plots.map(p=>p.it), ...decorGroup.children.filter(o=>o.userData.it).map(o=>o.userData.it)];
 let near = null;
 function findNear(){
   let best=null, bd=1.05;
-  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:it.type==="door"?.6:it.type==="pond"?.5:it.type==="fruit"||it.type==="shroom"||it.type==="islandsign"?.75:it.type==="swimexit"?0:inside?.7:1); if(d<bd){bd=d;best=it;} }
+  for(const it of interactables()){ const d=Math.hypot(it.x-wolf.position.x, it.z-wolf.position.z) * (it.type==="stall"?.75:it.type==="door"?.6:it.type==="pond"?.5:it.type==="fruit"||it.type==="shroom"||it.type==="islandsign"?.75:it.type==="swimexit"||it.type==="standup"?0:inside?.7:1); if(d<bd){bd=d;best=it;} }
   return best;
 }
 function actLabel(it){
   if(placing) return ["วางตรงนี้",true];
   if(!it) return ["เดินไปที่แปลง",false];
+  if(it.type==="standup") return ["ลุกขึ้น",true];
   if(it.type==="decor") return [DECOR_USE[state.placed[it.idx]?.id] || "ดู/ย้าย",true];
   if(it.type==="pond") return ["บ่อน้ำ",true];
   if(it.type==="swimexit") return ["ขึ้นจาก\nน้ำ",true];
@@ -1391,7 +1741,7 @@ function updateAct(){
   const [t,en] = actLabel(near), key=t+en;
   if(key!==lastLabel){ lastLabel=key; const b=$("act"); b.textContent=t; b.disabled=!en; b.classList.toggle("pulse", t==="เก็บผัก"); b.classList.toggle("buy", t.startsWith("ซื้อแปลง") || t==="วางตรงนี้"); }
   if(placing){ ring.visible=false; return; }
-  if(near && near.type==='swimexit'){ ring.visible=false; return; }
+  if(near && (near.type==='swimexit' || near.type==='standup')){ ring.visible=false; return; }
   if(near){ ring.visible=true; ring.position.x=near.x; ring.position.z=near.z; ring.scale.setScalar(near.type==="stall"?1.3:1); }
   else if(!goal || !goal.it) ring.visible=false;
 }
@@ -1402,6 +1752,7 @@ function doAction(it=near){
   if(it.type==="stall") return openMarket();
   if(it.type==="decor") return openDecor(it.idx);
   if(it.type==="pond") return openPond();
+  if(it.type==="standup") return standUp();
   if(it.type==="swimexit") return leaveWater();
   if(it.type==="chair" || it.type==="sofa") return sitAt(it.seat[0],it.seat[1],it.rot,it.h);
   if(it.type==="fruit") return pickFruit(it);
@@ -1429,9 +1780,9 @@ function moveWolf(dt){
   const il = Math.hypot(ix,iy);
   const u0 = wolf.userData;
   if(sitting){
-    if(il>.3 && dt>0){ standUp(); }
+    if((il>.12 || goal) && dt>0){ standUp(); }
     else { wolf.position.y = sitting.h-u0.hip; u0.legs.forEach(l=>l.rotation.x += (-1.45-l.rotation.x)*.25); u0.arms.forEach(a=>a.rotation.x += (-.3-a.rotation.x)*.2);
-      u0.body.position.y=0; u0.body.rotation.z=0; u0.head.rotation.y = Math.sin(timeU.value*.6)*.25; u0.tail.rotation.y = Math.sin(timeU.value*3)*.3;
+      u0.body.position.y=0; u0.body.rotation.z=0; u0.head.rotation.y = Math.sin(timeU.value*.6)*.25; u0.tail.rotation.y = Math.sin(timeU.value*3)*(u0.isGLB?.1:.3);
       wolfBlob.visible=false; regen(dt); return; }
   }
   if(swimming){
@@ -1443,7 +1794,7 @@ function moveWolf(dt){
       if(Math.random()<dt*2.5) sfx("splash"); }
     wolf.position.y = -.5 + Math.sin(t*2)*.03;
     u0.arms.forEach((a,i)=>a.rotation.x = Math.sin(t*(sp>.01?7:2.5)+i*Math.PI)*(sp>.01?1.1:.4));
-    u0.tail.rotation.y = Math.sin(t*4)*.4; wake.visible=true; wake.position.set(wolf.position.x-POND[0],.06,wolf.position.z-POND[1]); wake.scale.setScalar(1+Math.sin(t*3)*.08+(sp>.01?.25:0));
+    u0.tail.rotation.y = Math.sin(t*4)*(u0.isGLB?.12:.4); wake.visible=true; wake.position.set(wolf.position.x-POND[0],.06,wolf.position.z-POND[1]); wake.scale.setScalar(1+Math.sin(t*3)*.08+(sp>.01?.25:0));
     wolfBlob.visible=false; regen(dt*.8); return;
   }
   wolfBlob.visible = true;
@@ -1469,7 +1820,7 @@ function moveWolf(dt){
     u.legs.forEach(l=>l.rotation.x*=.8); u.arms.forEach(a=>a.rotation.x*=.8); u.body.position.y*=.8; u.body.rotation.z*=.8;
     u.head.rotation.x = Math.sin(t*1.4)*.05; u.head.rotation.y = Math.sin(t*.7)*.15;
   }
-  u.tail.rotation.y = Math.sin(t*7)*.45;
+  u.tail.rotation.y = u.isGLB ? Math.sin(t*3.8)*.12 : Math.sin(t*7)*.45;
   wolfBlob.position.x=wolf.position.x; wolfBlob.position.z=wolf.position.z; wolfBlob.scale.setScalar(1.1-wolf.position.y*.6);
   if(wolfJump>0){ wolfJump-=dt*1.8; wolf.position.y=Math.max(0,Math.sin((1-wolfJump)*Math.PI))*.55; if(wolfJump<=0) wolf.position.y=0; }
 }
@@ -1575,6 +1926,11 @@ function sfx(n){
     case "eat": for(let i=0;i<3;i++){ noiseHit(o,t+i*.16,.07,"bandpass",900,.3,2); } tone(o,660,t+.55,.2,{vol:.12,to:990}); break;
     case "sleep": [784,659,523,392].forEach((f,i)=>tone(o,f,t+i*.3,.9,{vol:.1,rev:.6,type:"triangle"})); break;
     case "splash": noiseHit(o,t,.35,"bandpass",rnd(900,1600),.25,.8); noiseHit(o,t+.05,.25,"highpass",3000,.08); break;
+    case "meow": tone(o,580,t,.14,{type:"triangle",vol:.14,to:780,rev:.3}); tone(o,760,t+.13,.32,{type:"triangle",vol:.13,to:460,rev:.35}); break;
+    case "bark": tone(o,360,t,.09,{type:"sawtooth",vol:.11,to:190,cut:1100}); tone(o,420,t+.14,.11,{type:"sawtooth",vol:.11,to:210,cut:1100}); break;
+    case "bleat": for(let i=0;i<5;i++) tone(o,330+(i%2?38:-18),t+i*.065,.09,{type:"sawtooth",vol:.07,cut:1050}); break;
+    case "moo": tone(o,145,t,.65,{type:"sawtooth",vol:.11,to:112,cut:460,a:.06,rev:.3}); tone(o,880,t+.04,.22,{type:"triangle",vol:.06,rev:.4}); break;
+    case "chirp": tone(o,2150,t,.07,{vol:.09,to:2850,rev:.35}); tone(o,2400,t+.10,.08,{vol:.09,to:3100,rev:.35}); break;
     case "door": tone(o,180,t,.35,{type:"sawtooth",vol:.03,to:120,cut:700}); noiseHit(o,t+.3,.12,"lowpass",300,.35); break;
     case "thunder": { const near=Math.random()<.5; if(near) noiseHit(o,t,.35,"highpass",1200,.35);
       const src=c.createBufferSource(), lp=c.createBiquadFilter(), g=c.createGain(); src.buffer=AU.noise; src.loop=true; lp.type="lowpass"; lp.frequency.setValueAtTime(near?260:150,t); lp.frequency.exponentialRampToValueAtTime(60,t+3.5);
@@ -1589,7 +1945,7 @@ document.addEventListener("visibilitychange", ()=>{ if(!AU.ctx) return; document
 saveAudio();
 $("cMusic").addEventListener("click",()=>{ auInit(); setMusic(!AU.on.music); });
 $("cSfx").addEventListener("click",()=>{ auInit(); setSfx(!AU.on.sfx); });
-$("cVoice").addEventListener("click",()=>{ AU.on.voice=!AU.on.voice; if(!AU.on.voice && window.speechSynthesis) speechSynthesis.cancel(); saveAudio(); if(AU.on.voice) say("สวัสดี! เราจะเล่าเรื่องสนุก ๆ ให้ฟังนะ"); });
+$("cVoice").addEventListener("click",()=>{ AU.on.voice=!AU.on.voice; if(!AU.on.voice) stopAllVoice(); saveAudio(); if(AU.on.voice) say("สวัสดี! เราจะเล่าเรื่องสนุก ๆ ให้ฟังนะ"); });
 
 /* ---------- UI ช่วย ---------- */
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; $("toasts").appendChild(t); while($("toasts").children.length>3) $("toasts").firstChild.remove(); setTimeout(()=>t.remove(),2600); }
@@ -1773,7 +2129,8 @@ function GEN_MATH_FALLBACK(){ const a=ri(2,9), b=ri(2,9); return mkQ("1-6",`${a}
 // หมวดของโจทย์สุ่มแต่ละแบบ (อ่านจากตัวอย่างโจทย์ที่สร้างได้ ครั้งเดียว)
 const GEN_SUBJ = GEN.map(([,f])=>{ const seen=new Set(); for(let i=0;i<8;i++){ try{ seen.add(subjOf(f()[1])); }catch(e){} } return ["onetm","math","sci","onet","comp"].find(k=>seen.has(k)) || "comp"; });
 function genQuestion(sj="all"){
-  const ok = GEN.filter(([g],i)=>gradeOk(g,player.cls) && subjMatch([0,GEN_SUBJ[i]==="onetm"?"O-NET คณิต":GEN_SUBJ[i]==="math"?"คณิต":GEN_SUBJ[i]==="sci"?"วิทยาศาสตร์":"วิทยาการ"],sj));
+  const isOnet = /^onet/.test(sj);
+  const ok = GEN.filter(([g],i)=>(isOnet || gradeOk(g,player.cls)) && subjMatch([0,GEN_SUBJ[i]==="onetm"?"O-NET คณิต":GEN_SUBJ[i]==="onet"?"O-NET วิทย์":GEN_SUBJ[i]==="math"?"คณิต":GEN_SUBJ[i]==="sci"?"วิทยาศาสตร์":"วิทยาการ"],sj));
   if(!ok.length) return null;
   return pick(ok)[1]();
 }
@@ -1781,7 +2138,8 @@ const SEEN_KEY = () => "farm:seen:"+player.id;
 function seenList(){ try{ return JSON.parse(localStorage.getItem(SEEN_KEY())||"[]"); }catch(e){ return []; } }
 function markSeen(text){ try{ const l=seenList().filter(t=>t!==text); l.push(text); localStorage.setItem(SEEN_KEY(), JSON.stringify(l.slice(-200))); }catch(e){} }
 function buildDeck(){
-  const sj = state.subject || "all", byGrade = QBANK.filter(q=>gradeOk(q[0],player.cls));
+  const sj = state.subject || "all", isOnet = /^onet/.test(sj);
+  const byGrade = isOnet ? QBANK : QBANK.filter(q=>gradeOk(q[0],player.cls));
   let pool = byGrade.filter(q=>subjMatch(q,sj));
   if(!pool.length) pool = QBANK.filter(q=>subjMatch(q,sj));
   if(!pool.length) pool = byGrade.length ? byGrade : QBANK;
@@ -1789,8 +2147,8 @@ function buildDeck(){
   deck = old.concat(fresh); // pop() เอาจากท้าย = ข้อที่ยังไม่เคยเห็นก่อน
 }
 function renderSubj(){
-  const isP6 = /6/.test(player.cls), sj = state.subject || "all";
-  $("qzSubj").innerHTML = SUBJ.filter(([k])=>!/^onet/.test(k)||isP6).map(([k,t])=>`<button data-sj="${k}" class="${k===sj?"on":""}">${t}</button>`).join("");
+  const sj = state.subject || "all";
+  $("qzSubj").innerHTML = SUBJ.map(([k,t])=>`<button data-sj="${k}" class="${k===sj?"on":""}">${t}</button>`).join("");
   $("qzSubj").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ if(answered===false && b.dataset.sj===sj) return; state.subject=b.dataset.sj; save(); buildDeck(); startQuiz(); }));
 }
 let cur=null, answered=false;
@@ -1805,6 +2163,7 @@ function startQuiz(){
   $("qzOpts").innerHTML = order.map((i,k)=>`<button class="opt" data-i="${i}"><b>${"กขคง"[k]}</b><span>${esc(cur[3][i])}</span></button>`).join("");
   $("qzOpts").querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>answer(+b.dataset.i,b)));
   $("qzExp").className="explain"; $("qzNav").style.display="none";
+  $("mQuiz").classList.remove("answered");
   openM("mQuiz");
 }
 /* ---------- ครูสอน: วิธีคิด + คำเตือนโจทย์หลอก ---------- */
@@ -1861,19 +2220,19 @@ function coachHTML(q, picked, ok){
   const st = stepsOf(q[5]), right = q[3][+q[4]];
   const list = st.length>1 ? `<ol>${st.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>` : `<div>${esc(st[0]||"")}</div>`;
   if(ok) return `<div class="verdict">✅ ถูกต้อง! เก่งมาก</div>${st.length?`<div class="how">วิธีคิด</div>${list}`:""}`;
-  return `<div class="verdict">❌ ยังไม่ถูกนะ — เลือก “${esc(picked)}” แต่คำตอบที่ถูกคือ “${esc(right)}”</div>`
-    + trapWarnings(q).map(w=>`<div class="warn">⚠️ ระวัง: ${w}</div>`).join("")
-    + (st.length?`<div class="how">👩‍🏫 วิธีคิดทีละขั้น</div>${list}`:"")
-    + `<div class="tip">💡 ครูแนะนำ: ${teacherTip(q)}</div>`
-    + `<div class="cheer">${pick(["ไม่เป็นไรนะ ผิดแล้วได้เรียนรู้ ข้อต่อไปต้องทำได้แน่!","ค่อย ๆ คิดนะ ความผิดพลาดคือครูที่ดีที่สุด","เกือบแล้ว! ลองใช้วิธีนี้กับข้อต่อไปดูนะ","ครูเชื่อว่าหนูทำได้ ลองอีกข้อเลย!"])}</div>`;
+  const warns = trapWarnings(q).slice(0,1).map(w=>`<div class="warn">⚠️ ระวัง: ${w}</div>`).join("");
+  return `<div class="verdict">❌ ยังไม่ถูก — คำตอบที่ถูกคือ “${esc(right)}”</div>`
+    + (st.length?`<div class="how">👩‍🏫 วิธีคิด</div>${list}`:"")
+    + `<details class="moreTip"><summary>💡 ดูข้อควรระวังและเทคนิคครูแนะนำ ▾</summary>${warns}<div class="tip">💡 ${teacherTip(q)}</div></details>`;
 }
 function answer(i,btn){
   if(answered) return; answered=true;
   const ok = i===+cur[4]; state.total++;
   btn.classList.add(ok?"ok":"bad");
   if(!ok) $("qzOpts").querySelector(`[data-i="${cur[4]}"]`)?.classList.add("ok");
+  $("mQuiz").classList.add("answered");
   $("qzExp").innerHTML = coachHTML(cur, cur[3][i], ok); $("qzExp").className="explain on";
-  if(!ok){ speak("ไม่เป็นไรนะ มาดูวิธีคิดด้วยกัน"); setTimeout(()=>$("qzExp").scrollIntoView({behavior:"smooth",block:"nearest"}),60); }
+  if(!ok){ speak("ไม่เป็นไรนะ มาดูวิธีคิดด้วยกัน"); }
   pendingAnswers.push({q:cur[2],cat:cur[1]||"",ok});
   let done=false;
   if(ok){ state.correct++; state.questProg++; sfx("ok"); if(state.questProg>=questAt(state.questIdx).n) done=true; } else sfx("bad");
@@ -1951,13 +2310,18 @@ async function flush(){
 addEventListener("online", ()=>{ $("sync").textContent="ออนไลน์แล้ว"; flush(); });
 addEventListener("offline", ()=>{ $("sync").textContent="ออฟไลน์ · บันทึกในเครื่อง"; });
 addEventListener("pagehide",flush);
+const LOCAL_QBANK = QBANK.slice();
+function mergeQuestions(extra){
+  if(!Array.isArray(extra) || !extra.length) return;
+  const map = new Map();
+  LOCAL_QBANK.forEach(q => { if(q && q[2]) map.set(q[2], q); });
+  extra.forEach(q => { if(q && q[2]) map.set(q[2], q); });
+  QBANK = Array.from(map.values());
+}
 async function loadQuestions(){
   if(!CFG.API_URL) return;
-  // กันกรณีชีตแปลงเศษส่วน (เช่น 1/2) เป็นวันที่ — แปลงกลับเป็น วัน/เดือน
-  const fixOpt = t => { t=String(t); if(/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{2} \d{4} \d\d:\d\d:\d\d GMT/.test(t) || /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(t)){ const d=new Date(t); if(!isNaN(d)) return d.getDate()+"/"+(d.getMonth()+1); } return t; };
-  const clean = list => list.map(q=>{ q=q.slice(); q[3]=q[3].map(fixOpt); return q; });
-  try{ const c=JSON.parse(localStorage.getItem("farm:qcache")||"null"); if(Array.isArray(c)&&c.length) QBANK=clean(c); }catch(e){}
-  try{ const r=await fetchT(CFG.API_URL+"?action=questions",{},12000); const d=await r.json(); if(Array.isArray(d.questions)&&d.questions.length){ QBANK=clean(d.questions); try{ localStorage.setItem("farm:qcache",JSON.stringify(d.questions)); }catch(e){} } }catch(e){}
+  try{ const c=JSON.parse(localStorage.getItem("farm:qcache")||"null"); if(Array.isArray(c)&&c.length) mergeQuestions(c); }catch(e){}
+  try{ const r=await fetchT(CFG.API_URL+"?action=questions",{},12000); const d=await r.json(); if(Array.isArray(d.questions)&&d.questions.length){ mergeQuestions(d.questions); try{ localStorage.setItem("farm:qcache",JSON.stringify(d.questions)); }catch(e){} if(state) buildDeck(); } }catch(e){}
 }
 async function login(name,cls,no){
   player={name,cls,no,id:`${cls}-${no}-${name}`.replace(/\s+/g,"")};
@@ -2054,10 +2418,21 @@ const steam = []; for(let i=0;i<6;i++){ const st=new THREE.Mesh(G.sph(.07,8), ne
 const pantry = new THREE.Group(); pantry.position.set(-3,0,.9); pantry.rotation.y=Math.PI/2;
 pantry.add(mesh(G.box(1.2,1.7,.5),WM.wood,0,.85,0)); for(const x of [-.29,.29]) pantry.add(mesh(G.box(.56,1.55,.04),"#e9d3a8",x,.85,.26)); pantry.add(mesh(G.sph(.03,8),"#ffd75e",-.05,.9,.3)); pantry.add(mesh(G.sph(.03,8),"#ffd75e",.05,.9,.3));
 inRoom.add(pantry);
-// โต๊ะอาหาร
+// โต๊ะอาหาร + จานอาหาร 3 มิติ
 const table = new THREE.Group(); table.position.set(.6,0,.35);
 table.add(mesh(G.cyl(.65,.65,.07,24),WM.wood,0,.75,0)); table.add(mesh(G.cyl(.06,.1,.72,10),WM.wood,0,.37,0));
-table.add(mesh(G.cyl(.08,.06,.2,10),"#7fb8ff",0,.88,0)); for(let i=0;i<4;i++) table.add(mesh(G.sph(.05,8),pick(["#ff6fa5","#ffe066","#fff"]),Math.cos(i*1.6)*.05,1.02,Math.sin(i*1.6)*.05,false));
+table.add(mesh(G.cyl(.08,.06,.2,10),"#7fb8ff",-.22,.88,-.18)); for(let i=0;i<4;i++) table.add(mesh(G.sph(.05,8),pick(["#ff6fa5","#ffe066","#fff"]),-.22+Math.cos(i*1.6)*.05,1.02,-.18+Math.sin(i*1.6)*.05,false));
+const tableDish = new THREE.Group(); tableDish.position.set(.18,.785,.12); table.add(tableDish);
+let lastCookedDish = "fruitsalad";
+function updateTableDish(prefer){
+  if(prefer) lastCookedDish = prefer;
+  if(!FOODS_GLB) return;
+  while(tableDish.children.length) tableDish.remove(tableDish.children[0]);
+  let k = lastCookedDish;
+  if(state && state.food && !state.food[k]){ const any = Object.keys(state.food).find(x=>state.food[x]>0); if(any) k = any; }
+  const src = FOODS_GLB.getObjectByName("Dish_" + k) || FOODS_GLB.getObjectByName("Dish_fruitsalad");
+  if(src){ const m = prepGLB(src.clone(true), false); m.position.set(0,0,0); m.scale.setScalar(1.22); tableDish.add(m); }
+}
 for(const a of [0,Math.PI]){ const ch=new THREE.Group(); ch.position.set(Math.sin(a)*.95,0,Math.cos(a)*.95); ch.rotation.y=a; ch.add(mesh(G.box(.45,.06,.45),WM.wood,0,.45,0)); ch.add(mesh(G.box(.45,.5,.06),WM.wood,0,.72,.2)); for(const [x,z] of [[-.18,-.18],[.18,-.18],[-.18,.18],[.18,.18]]) ch.add(mesh(G.box(.05,.45,.05),WM.wood,x,.22,z)); table.add(ch); }
 inRoom.add(table);
 // ต้นไม้ในกระถาง และกรอบรูป
@@ -2230,14 +2605,70 @@ function say(text, sec=6){
   } else { b.textContent=text; void b.offsetWidth; b.classList.add("on"); }
   bubbleT=sec;
 }
+/* ---------- ตัวแสดงจานอาหาร 3 มิติหมุนได้ ---------- */
+const dish3d = { r:null, sc:null, cam:null, grp:null, raf:0, drag:false, px:0, ry:0.4 };
+function initDish3d(){
+  if(dish3d.r) return;
+  const cv = $("dsCanvas3d");
+  const r = dish3d.r = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:false});
+  r.setSize(480, 340, false); r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08;
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  const sc = dish3d.sc = new THREE.Scene(); sc.background = new THREE.Color("#fff4e0");
+  const cam = dish3d.cam = new THREE.PerspectiveCamera(34, 480/340, 0.05, 20);
+  cam.position.set(0, 0.42, 0.62); cam.lookAt(0, 0.08, 0);
+  sc.add(new THREE.HemisphereLight(0xfff9ee, 0x9b7a52, 0.95));
+  const kl = new THREE.DirectionalLight(0xfff2da, 1.45); kl.position.set(-0.8, 1.4, 1.1); kl.castShadow = true; kl.shadow.mapSize.set(512,512); sc.add(kl);
+  const rl = new THREE.DirectionalLight(0xdceeff, 0.55); rl.position.set(1.0, 0.8, -1.0); sc.add(rl);
+  const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.06, 40), new THREE.MeshStandardMaterial({color:0xdcb584, roughness:0.7}));
+  tbl.position.y = -0.032; tbl.receiveShadow = true; sc.add(tbl);
+  dish3d.grp = new THREE.Group(); sc.add(dish3d.grp);
+  cv.addEventListener("pointerdown", e => { dish3d.drag = true; dish3d.px = e.clientX; cv.style.cursor="grabbing"; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", e => { if(!dish3d.drag) return; dish3d.ry += (e.clientX - dish3d.px) * 0.015; dish3d.px = e.clientX; });
+  const endD = () => { dish3d.drag = false; cv.style.cursor="grab"; };
+  cv.addEventListener("pointerup", endD); cv.addEventListener("pointercancel", endD);
+}
+function stopDish3d(){ if(dish3d.raf){ cancelAnimationFrame(dish3d.raf); dish3d.raf = 0; } }
+function showDish3d(k){
+  if(!FOODS_GLB) return false;
+  const src = FOODS_GLB.getObjectByName("Dish_" + k);
+  if(!src) return false;
+  initDish3d();
+  while(dish3d.grp.children.length) dish3d.grp.remove(dish3d.grp.children[0]);
+  const m = prepGLB(src.clone(true), false);
+  m.position.set(0, 0, 0);
+  m.scale.setScalar(k==="tomjuice" ? 1.05 : 1.18);
+  dish3d.grp.add(m);
+  dish3d.ry = 0.4;
+  $("dsCanvas").style.display = "none";
+  $("dsCanvas3d").style.display = "block";
+  $("dsHint3d").style.display = "block";
+  stopDish3d();
+  const loop = () => {
+    if(!$("mDish").classList.contains("on")){ dish3d.raf = 0; return; }
+    if(!dish3d.drag) dish3d.ry += 0.012;
+    dish3d.grp.rotation.y = dish3d.ry;
+    dish3d.r.render(dish3d.sc, dish3d.cam);
+    dish3d.raf = requestAnimationFrame(loop);
+  };
+  dish3d.raf = requestAnimationFrame(loop);
+  return true;
+}
 function showDish(k, fromCook){
-  const m=MENUS[k]; drawDish(k,$("dsCanvas"));
+  const m=MENUS[k];
+  if(!showDish3d(k)){
+    stopDish3d();
+    $("dsCanvas3d").style.display = "none";
+    $("dsHint3d").style.display = "none";
+    $("dsCanvas").style.display = "block";
+    drawDish(k,$("dsCanvas"));
+  }
   $("dsTitle").textContent = fromCook ? `${m.name} เสร็จแล้ว!` : m.name;
   $("dsInfo").textContent = `กินได้พลัง +${m.en} · ขายได้ ${m.price} เหรียญ · มีในตู้ ${state.food[k]||0} จาน`;
   $("dsRow").innerHTML = `<button class="btn green" id="dsEat">กินเลย</button><button class="btn coinb" id="dsSell">ขาย ${m.price} เหรียญ</button><button class="btn" id="dsKeep">เก็บไว้ในตู้</button>`;
-  $("dsEat").onclick = ()=>{ closeM("mDish"); eat(k,true); };
-  $("dsSell").onclick = ()=>{ if(!state.food[k]) return; state.food[k]--; state.coins+=m.price; sfx("coin"); toast(`ขาย${m.name} ได้ ${m.price} เหรียญ`); renderHud(); save(); closeM("mDish"); };
-  $("dsKeep").onclick = ()=>{ closeM("mDish"); toast(`เก็บ${m.name}ไว้ในตู้กับข้าวแล้ว`); };
+  $("dsEat").onclick = ()=>{ stopDish3d(); closeM("mDish"); eat(k,true); };
+  $("dsSell").onclick = ()=>{ if(!state.food[k]) return; state.food[k]--; state.coins+=m.price; sfx("coin"); toast(`ขาย${m.name} ได้ ${m.price} เหรียญ`); renderHud(); save(); updateTableDish(); stopDish3d(); closeM("mDish"); };
+  $("dsKeep").onclick = ()=>{ stopDish3d(); closeM("mDish"); toast(`เก็บ${m.name}ไว้ในตู้กับข้าวแล้ว`); };
   openM("mDish");
 }
 let steamT = 0;
@@ -2245,6 +2676,7 @@ function cook(k){
   const m=MENUS[k]; if(!Object.entries(m.need).every(([c,n])=>(state.crops[c]||0)>=n)) return;
   Object.entries(m.need).forEach(([c,n])=>state.crops[c]-=n);
   state.food[k]=(state.food[k]||0)+1; state.cooked=(state.cooked||0)+1; useEnergy(1); sfx("cook"); steamT=3; wolfJump=1;
+  updateTableDish(k);
   renderHud(); save(); setTimeout(()=>showDish(k,true),250);
 }
 function openPantry(){
@@ -2348,12 +2780,153 @@ function pickFact(){
   else pool = FACTS[pick(["farm","farm","suff","suff","sci","comp","health"])];
   return pick(pool);
 }
-let thVoice = null;
-function loadVoices(){ if(!window.speechSynthesis) return; thVoice = speechSynthesis.getVoices().find(v=>/^th/i.test(v.lang)) || null; }
+/* ---------- เสียงบรรยายภาษาไทยแบบคนจริง (Azure Neural MP3 + Fallback Browser TTS + ลดเสียงเพลงอัตโนมัติ) ---------- */
+let thVoices = [], thVoice = null, savedVoiceName = "";
+try{ savedVoiceName = localStorage.getItem("farm:voice") || ""; }catch(e){}
+function scoreThaiVoice(v, preferGender){
+  const n = (v.name || "").toLowerCase();
+  let sc = 0;
+  if(/natural|neural|online/i.test(n)) sc += 120;
+  if(/premwadee|niwat/i.test(n)) sc += 95;
+  if(/google/i.test(n)) sc += 80;
+  if(/enhanced|premium|siri/i.test(n)) sc += 75;
+  if(/kanya|narisa|achara/i.test(n)) sc += 45;
+  if(/pattara/i.test(n)) sc += 10;
+  if(preferGender === "boy" && /niwat/i.test(n)) sc += 18;
+  if(preferGender === "girl" && /premwadee|kanya|narisa/i.test(n)) sc += 18;
+  return sc;
+}
+function pickBestThaiVoice(){
+  if(!thVoices.length) return null;
+  if(savedVoiceName && !savedVoiceName.startsWith("neural:")){
+    const hit = thVoices.find(v => v.name === savedVoiceName);
+    if(hit) return hit;
+  }
+  const g = (typeof curAvKind !== "undefined") ? curAvKind : "boy";
+  return thVoices.slice().sort((a,b) => scoreThaiVoice(b, g) - scoreThaiVoice(a, g))[0] || null;
+}
+function loadVoices(){
+  if(!window.speechSynthesis) return;
+  thVoices = speechSynthesis.getVoices().filter(v => /^th/i.test(v.lang) || /thai|ไทย|premwadee|niwat|kanya|narisa|pattara/i.test(v.name));
+  thVoice = pickBestThaiVoice();
+}
 if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+function normVoiceKey(s){
+  return String(s || "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/[\s!…~·—–\-.,?"'“”()]+/g, "")
+    .trim().toLowerCase();
+}
+function findVoiceClip(text){
+  const vm = window.VOICE_MAP;
+  if(!vm) return null;
+  const raw = String(text || "");
+  let id = vm[normVoiceKey(raw)];
+  if(id) return id;
+  const stripped = raw
+    .replace(/^รู้ไหม[…\s]+/, "")
+    .replace(/^เย็นสบายจัง[!\s]+/, "")
+    .replace(/^ปล่อยลูกปลา\s*\d+\s*ตัวแล้ว[!\s]+/, "")
+    .replace(/^[^:]+:\s*/, "");
+  return vm[normVoiceKey(stripped)] || null;
+}
+function prepThaiSpeech(raw){
+  return String(raw || "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/O-NET/gi, "โอเน็ต")
+    .replace(/ป\.(\d)/g, "ประถม $1")
+    .replace(/×\s*(\d+)/g, " จำนวน $1 ")
+    .replace(/[·—–~]/g, " , ")
+    .replace(/…+/g, " , ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function chunkThaiSpeech(text){
+  const parts = text.split(/\s*(?:,|!|\?|\n)\s*/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  for(const p of parts){
+    if(p.length <= 85){ out.push(p); continue; }
+    const words = p.split(/\s+/);
+    let cur = "";
+    for(const w of words){
+      if(cur && (cur.length + w.length) > 78){ out.push(cur); cur = w; }
+      else cur = cur ? cur + " " + w : w;
+    }
+    if(cur) out.push(cur);
+  }
+  return out;
+}
+let speakSeq = 0, speakPauseTm = null, curVoiceAudio = null;
+function stopAllVoice(){
+  speakSeq++;
+  clearTimeout(speakPauseTm);
+  if(curVoiceAudio){ try{ curVoiceAudio.pause(); curVoiceAudio.currentTime = 0; }catch(e){} curVoiceAudio = null; }
+  if(window.speechSynthesis){ try{ speechSynthesis.cancel(); }catch(e){} }
+  duckMusic(false);
+}
+function duckMusic(active){
+  if(!AU.ctx || !AU.music || !AU.on.music) return;
+  AU.music.gain.setTargetAtTime(active ? 0.22 : 0.60, AU.ctx.currentTime, 0.25);
+}
+function speakBrowserFallback(text, mySeq){
+  if(!window.speechSynthesis) { duckMusic(false); return; }
+  loadVoices();
+  const voice = pickBestThaiVoice();
+  if(!voice) { duckMusic(false); return; }
+  const cleaned = prepThaiSpeech(text);
+  const chunks = chunkThaiSpeech(cleaned);
+  if(!chunks.length){ duckMusic(false); return; }
+  try{
+    const isNeural = /natural|neural|online|google|enhanced|premium|premwadee|niwat/i.test(voice.name || "");
+    duckMusic(true);
+    let idx = 0;
+    const next = () => {
+      if(mySeq !== speakSeq || !AU.on.voice){ duckMusic(false); return; }
+      if(idx >= chunks.length){ duckMusic(false); return; }
+      const u = new SpeechSynthesisUtterance(chunks[idx++]);
+      u.lang = "th-TH"; u.voice = voice;
+      u.rate = isNeural ? 0.96 : 0.94; u.pitch = isNeural ? 1.02 : 1.05; u.volume = 0.95;
+      u.onend = () => { if(mySeq !== speakSeq) return; if(idx < chunks.length) speakPauseTm = setTimeout(next, 170); else duckMusic(false); };
+      u.onerror = () => { if(mySeq === speakSeq) duckMusic(false); };
+      speechSynthesis.speak(u);
+    };
+    next();
+  }catch(e){ duckMusic(false); }
+}
 function speak(text){
-  if(!AU.on.voice || !window.speechSynthesis || !thVoice) return;
-  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/[!…~]/g," ")); u.lang="th-TH"; u.voice=thVoice; u.rate=1; u.pitch=1.3; u.volume=.9; speechSynthesis.speak(u); }catch(e){}
+  if(!AU.on.voice) return;
+  stopAllVoice();
+  const mySeq = speakSeq;
+  const useBrowserOnly = savedVoiceName && !savedVoiceName.startsWith("neural:");
+  const clipId = !useBrowserOnly ? findVoiceClip(text) : null;
+  if(clipId){
+    const prefDir = savedVoiceName === "neural:f" ? "f"
+      : savedVoiceName === "neural:m" ? "m"
+      : ((typeof curAvKind !== "undefined" && curAvKind === "boy") ? "m" : "f");
+    const tryPlay = (dir, triedAlt) => {
+      if(mySeq !== speakSeq || !AU.on.voice) return;
+      const a = new Audio(`./audio/${dir}/${clipId}.mp3`);
+      a.volume = 0.96;
+      curVoiceAudio = a;
+      duckMusic(true);
+      a.onended = () => { if(mySeq === speakSeq){ curVoiceAudio = null; duckMusic(false); } };
+      a.onerror = () => {
+        if(mySeq !== speakSeq) return;
+        if(!triedAlt) tryPlay(dir === "m" ? "f" : "m", true);
+        else { curVoiceAudio = null; speakBrowserFallback(text, mySeq); }
+      };
+      const pr = a.play();
+      if(pr && pr.catch) pr.catch(() => {
+        if(mySeq !== speakSeq) return;
+        if(!triedAlt) tryPlay(dir === "m" ? "f" : "m", true);
+        else { curVoiceAudio = null; speakBrowserFallback(text, mySeq); }
+      });
+    };
+    tryPlay(prefDir, false);
+    return;
+  }
+  speakBrowserFallback(text, mySeq);
 }
 function talk(text){ storyTimers.forEach(clearTimeout); storyTimers=[]; say(text, readSec(text)); }
 function tellStory(st){
@@ -2368,10 +2941,24 @@ function petWolf(){ wolfJump=1; heart.visible=true; heart.userData.t=0; sfx("yip
 let sitting = null;
 function regen(dt){ if(!state || state.energy>=EMAX()) return; regen.acc=(regen.acc||0)+dt; if(regen.acc>2){ regen.acc=0; state.energy=Math.min(EMAX(),state.energy+1); renderHud(); if(state.energy%10===0) save(); } }
 function sitAt(x,z,rot,h){
-  goal=null; sitting={h}; wolf.position.set(x,h-wolf.userData.hip,z); wolf.rotation.y=rot; lastLabel="";
-  toast("นั่งพักแล้ว พลังงานจะค่อย ๆ เพิ่มขึ้น · ขยับจอยเพื่อลุก"); tellStory(pick(STORIES));
+  const backX = wolf.position.x, backZ = wolf.position.z;
+  goal=null; sitting={h, backX, backZ}; wolf.position.set(x,h-wolf.userData.hip,z); wolf.rotation.y=rot; lastLabel="";
+  toast("นั่งพักแล้ว พลังงานจะค่อย ๆ เพิ่มขึ้น · กดปุ่ม \"ลุกขึ้น\" / E / เดิน หรือแตะพื้นเพื่อลุก"); tellStory(pick(STORIES));
 }
-function standUp(){ sitting=null; wolf.position.y=0; wolf.translateZ(.55); storyTimers.forEach(clearTimeout); storyTimers=[]; lastLabel=""; }
+function standUp(){
+  if(!sitting) return;
+  const s = sitting; sitting = null;
+  wolf.position.y = 0;
+  if(s.backX !== undefined && Math.hypot(s.backX - wolf.position.x, s.backZ - wolf.position.z) > .15){
+    wolf.position.x = s.backX; wolf.position.z = s.backZ;
+  } else {
+    wolf.translateZ(.65);
+  }
+  const u = wolf.userData;
+  if(u && u.legs) u.legs.forEach(l => l.rotation.x = 0);
+  if(u && u.arms) u.arms.forEach(a => a.rotation.x = 0);
+  storyTimers.forEach(clearTimeout); storyTimers=[]; lastLabel="";
+}
 
 /* ---------- บ่อน้ำ: เลี้ยงปลา และเล่นน้ำ ---------- */
 const pondIt = {type:"pond", x:POND[0], z:POND[1], obj:pond}; pond.userData.it = pondIt;
@@ -2594,6 +3181,29 @@ setWeather("clear", true);
 const QNAMES = {auto:"อัตโนมัติ (แนะนำ)", high:"สวยที่สุด", mid:"สมดุล", low:"ประหยัด (เครื่องรุ่นเก่า / เน็ตช้า)"};
 function openSettings(){
   pickAv(state&&state.avatar || avChoice);
+  loadVoices();
+  const vs = $("setVoice");
+  if(vs){
+    const opts = [
+      `<option value="" ${savedVoiceName===""?"selected":""}>เสียงคนจริง AI — ตามตัวละคร (ชาย/หญิง อัตโนมัติ)</option>`,
+      `<option value="neural:f" ${savedVoiceName==="neural:f"?"selected":""}>เสียงคนจริง AI — ผู้หญิง (นุ่มนวล สดใส)</option>`,
+      `<option value="neural:m" ${savedVoiceName==="neural:m"?"selected":""}>เสียงคนจริง AI — ผู้ชาย (นิวัฒน์ Neural)</option>`
+    ].concat(thVoices.map(v => `<option value="${esc(v.name)}" ${v.name===savedVoiceName?"selected":""}>เสียงระบบ: ${esc(v.name)}</option>`));
+    vs.innerHTML = opts.join("");
+    vs.onchange = () => { savedVoiceName = vs.value; try{ localStorage.setItem("farm:voice", savedVoiceName); }catch(e){} thVoice = pickBestThaiVoice(); };
+  }
+  if($("btnTestVoice")) $("btnTestVoice").onclick = () => {
+    const prev = AU.on.voice; AU.on.voice = true;
+    speak("สวัสดีจ้า ยินดีต้อนรับสู่เกาะฟาร์มลอยฟ้า มาช่วยกันปลูกผักและตอบคำถามสนุก ๆ กันเถอะนะ");
+    if(!prev) AU.on.voice = false;
+  };
+  if($("btnForceUpd")) $("btnForceUpd").onclick = async () => {
+    try{
+      if("caches" in window){ const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+      if("serviceWorker" in navigator){ const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); }
+    }catch(e){}
+    location.replace(location.pathname + "?upd=" + Date.now());
+  };
   $("qsRow").innerHTML = Object.entries(QNAMES).map(([k,n])=>`<button class="btn ${QUAL.mode===k?"big":""}" style="flex:none;padding:10px 12px" data-q="${k}">${n}</button>`).join("");
   $("qsRow").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ QUAL.mode=b.dataset.q; try{ localStorage.setItem("farm:quality",QUAL.mode); }catch(e){}
     applyQuality(QUAL.mode==="auto" ? detectTier() : {high:2,mid:1,low:0}[QUAL.mode]); openSettings(); toast("ปรับการแสดงผลเป็น "+QNAMES[QUAL.mode]); });
@@ -2651,6 +3261,7 @@ function animate(now){
   lastFrameAt = now || 0;
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime; timeU.value=t; frame++;
   if(state && !document.querySelector(".modal.on")) moveWolf(dt); else moveWolf(0);
+  if(!inside) updateFarmAnimals(dt, t);
   updateEnv(dt,t);
   placeCam(dt);
   clouds.forEach(c=>{ c.userData.a+=dt*.005; c.position.x=Math.cos(c.userData.a)*c.userData.r; c.position.z=Math.sin(c.userData.a)*c.userData.r; });
@@ -2681,7 +3292,11 @@ function animate(now){
 }
 window.__game = {wolf, get cam(){ return cam; }, camera, get state(){ return state; }, onLand: (x,z)=>onLand(x,z)};
 applyQuality(QUAL.tier);
-if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if(!reloaded){ reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js").then(reg => { try{ reg.update(); }catch(e){} }).catch(()=>{});
+}
 animate(0);
 $("loading").remove();
 }
