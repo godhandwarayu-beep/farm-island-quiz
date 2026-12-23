@@ -110,6 +110,10 @@ input,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-rad
 .opt.bad{border-color:var(--bad);background:#fde8e6}.opt.bad b{background:var(--bad);color:#fff}
 .explain{margin-top:12px;padding:10px 12px;border-radius:14px;background:#f4ecdc;font-size:15px;display:none}
 .explain.on{display:block}
+.avPick{display:flex;gap:10px;margin:4px 0 6px}
+.avPick button{flex:1;border:3px solid var(--line);background:#fffaf0;border-radius:16px;padding:8px 6px;font:inherit;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.avPick button span{font-size:34px;line-height:1.1}
+.avPick button.on{border-color:#f08a24;background:#fff0dc;box-shadow:0 3px 0 rgba(240,138,36,.35)}
 .explain .verdict{font-weight:700;margin-bottom:6px}
 .explain .warn{background:#fff3d6;border-left:4px solid #f0a020;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:14px}
 .explain .how{font-weight:700;margin-top:6px}
@@ -172,7 +176,7 @@ button.item:hover{border-color:var(--accent)}
   <button class="btn" id="bBoard">อันดับ</button>
   <button class="btn" id="bOut">ออก</button>
 </div>
-<div class="hud" id="joy" aria-label="จอยบังคับน้องหมาป่า"><div id="knob"></div></div>
+<div class="hud" id="joy" aria-label="จอยบังคับตัวละคร"><div id="knob"></div></div>
 <div class="hud pill" id="keys">เดิน: W A S D หรือลูกศร · ทำงาน: E หรือ Space · หมุนกล้อง: ลากเมาส์</div>
 <div class="hud" id="right">
   <div id="cams"><button class="btn" id="cIn" aria-label="ซูมเข้า">+</button><button class="btn" id="cOut" aria-label="ซูมออก">−</button><button class="btn wide" id="cReset">มุมเดิม</button><button class="btn" id="cMusic" aria-label="เปิดปิดเพลง">♪</button><button class="btn" id="cSfx" aria-label="เปิดปิดเสียงเอฟเฟกต์">🔈</button><button class="btn" id="cVoice" aria-label="เปิดปิดเสียงพูด">🗣</button><button class="btn" id="cSet" aria-label="ตั้งค่าคุณภาพ">⚙</button></div>
@@ -190,6 +194,8 @@ button.item:hover{border-color:var(--accent)}
       <select id="iClass" required><option value="">เลือกชั้น</option><option>ป.1</option><option>ป.2</option><option>ป.3</option><option>ป.4</option><option>ป.5</option><option>ป.6</option></select></div>
     <div><label for="iNo">เลขที่</label><input id="iNo" type="number" min="1" max="60" required inputmode="numeric"></div>
   </div>
+  <label>เลือกตัวละคร</label>
+  <div class="avPick" id="avPick"><button type="button" data-av="boy" class="on"><span>👨‍🌾</span>ผู้ชาย</button><button type="button" data-av="girl"><span>👩‍🌾</span>ผู้หญิง</button></div>
   <div class="row"><button class="btn big" type="submit">เข้าเกาะ</button></div>
   <p class="note" id="loginNote"></p>
 </form></div>
@@ -269,6 +275,8 @@ button.item:hover{border-color:var(--accent)}
   <h2>ตั้งค่าการแสดงผล</h2>
   <p class="sub">"อัตโนมัติ" จะปรับความคมชัด เงา และจำนวนหญ้าให้เหมาะกับเครื่องเอง ถ้าเกมกระตุกให้เลือก "ประหยัด"</p>
   <div class="row" id="qsRow" style="flex-direction:column"></div>
+  <label style="margin-top:10px">ตัวละคร</label>
+  <div class="avPick" id="setAv"><button type="button" data-av="boy"><span>👨‍🌾</span>ผู้ชาย</button><button type="button" data-av="girl"><span>👩‍🌾</span>ผู้หญิง</button></div>
   <p class="note" id="qsInfo"></p>
   <div class="row"><button class="btn" data-close>ปิด</button></div>
 </div></div>
@@ -955,37 +963,174 @@ for(let i=0;i<PETALS;i++){ petalS.push({x:rnd(-10,10),y:rnd(.2,3.5),z:rnd(-10,10
   petals.setColorAt(i, lin(pick(["#ffc4dc","#ffffff","#ffb3cf","#cfe8a0","#9ccf5c","#ffe39a"]))); }
 petals.castShadow = false; world.add(petals);
 
-/* ---------- น้องหมาป่า (ผู้เล่น) ---------- */
-function makeWolf(){
-  const w = new THREE.Group(), body = new THREE.Group(); w.add(body);
-  const fur = mat("#b4b8c2",{roughness:1}), light = mat("#f4f1ea",{roughness:1}), shirt = mat("#f5d76e",{roughness:.8});
-  const legs = [];
-  for(const x of [-.15,.15]){ const lg = new THREE.Group(); lg.position.set(x,.26,0); lg.add(mesh(G.cyl(.08,.09,.24,10),fur,0,-.12,0)); lg.add(mesh(G.sph(.1,10),light,0,-.25,.04).sc(1,.6,1.3)); body.add(lg); legs.push(lg); }
-  body.add(mesh(G.cyl(.27,.33,.46,18), shirt, 0,.48,0));
-  body.add(mesh(G.cyl(.15,.2,.2,14), fur, 0,.76,0));
-  body.add(mesh(G.sph(.27,18), shirt, 0,.7,0).sc(1,.35,1));
-  body.add(mesh(G.cyl(.335,.335,.06,18), mat("#e8b84a"), 0,.27,0));
-  const arms = [];
-  for(const x of [-.32,.32]){ const am = new THREE.Group(); am.position.set(x,.64,0); am.rotation.z = x>0?.35:-.35; am.add(mesh(G.cyl(.07,.08,.3,10),fur,0,-.15,0)); am.add(mesh(G.sph(.08,10),light,0,-.3,0)); body.add(am); arms.push(am); }
-  const head = new THREE.Group(); head.position.y=1.0; body.add(head);
-  head.add(mesh(G.sph(.4,24),fur,0,0,0).sc(1.1,.95,1));
-  head.add(mesh(G.sph(.27,18),light,0,-.1,.2).sc(1.15,.8,1));
-  head.add(mesh(G.sph(.16,14),light,0,-.1,.37).sc(1.05,.75,1));
-  head.add(mesh(G.sph(.055,10),mat("#222",{roughness:.3}),0,-.04,.52,false));
-  for(const x of [-.15,.15]){
-    head.add(mesh(G.sph(.055,10),mat("#1d1d1d",{roughness:.15}),x,.07,.34,false));
-    head.add(mesh(G.sph(.018,6),mat("#ffffff",{roughness:.1}),x+.018,.09,.385,false));
-    head.add(mesh(G.sph(.07,10),mat("#ffa7b0",{roughness:.9}),x*1.75,-.09,.27,false).sc(1,.6,.4));
-    const ear = mesh(G.cone(.13,.32,8),fur,x*1.55,.38,-.03); ear.rotation.z = x>0?-.28:.28; head.add(ear);
-    head.add(mesh(G.cone(.07,.18,8),mat("#ffc2c8"),x*1.55,.36,.04,false).rotateZ(x>0?-.28:.28));
-  }
-  const tail = new THREE.Group(); tail.position.set(0,.36,-.3); tail.add(mesh(G.sph(.14,12),fur,0,.05,-.18).sc(.8,.8,1.6)); tail.add(mesh(G.sph(.08,10),light,0,.08,-.38)); body.add(tail);
-  w.userData = {body,head,tail,legs,arms}; return w;
+/* ---------- ตัวละครผู้เล่น ---------- */
+
+/* ---------- ตัวละครผู้เล่น: ชาวสวนผู้ชาย / ผู้หญิง (ชิบิ 3 มิติ) ---------- */
+const AV_T = {
+  plaid: tex(128,(g,s)=>{ g.fillStyle="#c9432e"; g.fillRect(0,0,s,s);
+    for(let i=0;i<4;i++){ g.fillStyle="rgba(110,20,15,.45)"; g.fillRect(i*s/4,0,s/9,s); g.fillRect(0,i*s/4,s,s/9); }
+    for(let i=0;i<4;i++){ g.fillStyle="rgba(255,200,150,.35)"; g.fillRect(i*s/4+s/6,0,2,s); g.fillRect(0,i*s/4+s/6,s,2); } }, 3),
+  denim: tex(128,(g,s)=>{ g.fillStyle="#3e5f93"; g.fillRect(0,0,s,s);
+    for(let i=0;i<1400;i++){ g.fillStyle=pick(["rgba(255,255,255,.08)","rgba(20,35,70,.18)"]); g.fillRect(Math.random()*s,Math.random()*s,2,1); } }, 2),
+  straw: tex(128,(g,s)=>{ g.fillStyle="#d9b36b"; g.fillRect(0,0,s,s);
+    for(let r=0;r<8;r++) for(let c=0;c<8;c++){ g.fillStyle=(r+c)%2?"#e6c47f":"#c9a058"; g.fillRect(c*s/8+1,r*s/8+1,s/8-2,s/8-2); } }, 3),
+  wicker: tex(64,(g,s)=>{ g.fillStyle="#a8732f"; g.fillRect(0,0,s,s);
+    for(let r=0;r<6;r++) for(let c=0;c<6;c++){ g.fillStyle=(r+c)%2?"#c48d45":"#94632a"; g.fillRect(c*s/6+1,r*s/6+1,s/6-2,s/6-2); } }, 2),
+  bandana: tex(64,(g,s)=>{ g.fillStyle="#d8402f"; g.fillRect(0,0,s,s);
+    for(let i=0;i<14;i++){ const x=Math.random()*s, y=Math.random()*s; g.fillStyle="#fff4e8"; for(let k=0;k<4;k++){ g.beginPath(); g.arc(x+Math.cos(k*1.57)*2.2,y+Math.sin(k*1.57)*2.2,1.4,0,7); g.fill(); } } }, 2)
+};
+const AVM = {
+  skin: mat("#f6caa6",{roughness:.7}), blush: new THREE.MeshStandardMaterial({color:lin("#f2958a"),roughness:.9,transparent:true,opacity:.55}),
+  white: mat("#ffffff",{roughness:.25}), black: mat("#1b1410",{roughness:.2}), brow: mat("#4a2e1c"),
+  plaid: new THREE.MeshStandardMaterial({map:AV_T.plaid,roughness:.85}), denim: new THREE.MeshStandardMaterial({map:AV_T.denim,roughness:.9}),
+  cuff: mat("#6f8fbf",{roughness:.9}), boot: mat("#7a4a25",{roughness:.7}), sole: mat("#3a2414",{roughness:.9}), glove: mat("#8a5a32",{roughness:.85}),
+  straw: new THREE.MeshStandardMaterial({map:AV_T.straw,roughness:.9,side:THREE.DoubleSide}), band: mat("#7a4a28"), leaf: mat("#5aa03a"),
+  wood: mat("#8a5a2e",{roughness:.8}), metal: mat("#aeb4ba",{roughness:.35,metalness:.6}), gold: mat("#d9a640",{roughness:.4,metalness:.5}),
+  hairB: mat("#4a2c1a",{roughness:.55}), hairG: mat("#ecb941",{roughness:.5}), blouse: mat("#f4ecd8",{roughness:.85}),
+  apron: mat("#4f9a48",{roughness:.85}), apronD: mat("#3f8239",{roughness:.85}), bandana: new THREE.MeshStandardMaterial({map:AV_T.bandana,roughness:.8}),
+  wicker: new THREE.MeshStandardMaterial({map:AV_T.wicker,roughness:.9}), carrot: mat("#f08a24"), tomato: mat("#e0392b",{roughness:.4}), mouth: mat("#8e2f2a",{roughness:.6})
+};
+const capGeo = (r, th) => new THREE.SphereGeometry(r, 24, 12, 0, Math.PI*2, 0, th);
+const arcGeo = (r1, r2, h, t0, tl) => new THREE.CylinderGeometry(r1, r2, h, 24, 1, true, t0, tl);
+function decalTex(draw){ const c=document.createElement("canvas"); c.width=c.height=128; draw(c.getContext("2d")); const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=MAXANI; return t; }
+function eyeTex(top, bot, girl, flip){
+  return decalTex(g=>{ g.save(); if(flip){ g.translate(128,0); g.scale(-1,1); }
+    g.fillStyle="#fffdfb"; g.beginPath(); g.ellipse(64,68,40,50,0,0,7); g.fill();
+    const gr=g.createLinearGradient(0,26,0,112); gr.addColorStop(0,top); gr.addColorStop(1,bot);
+    g.fillStyle=gr; g.beginPath(); g.ellipse(64,72,32,42,0,0,7); g.fill();
+    g.strokeStyle="rgba(40,20,10,.55)"; g.lineWidth=3; g.stroke();
+    g.fillStyle="#1d120c"; g.beginPath(); g.ellipse(64,70,15,21,0,0,7); g.fill();
+    g.fillStyle="rgba(255,255,255,.95)"; g.beginPath(); g.ellipse(78,50,11,13,0,0,7); g.fill();
+    g.beginPath(); g.ellipse(52,94,5,5,0,0,7); g.fill();
+    g.fillStyle="rgba(255,255,255,.35)"; g.beginPath(); g.ellipse(64,100,18,8,0,0,7); g.fill();
+    g.strokeStyle="#2a1a12"; g.lineCap="round"; g.lineWidth=girl?9:6; g.beginPath(); g.ellipse(64,68,42,52,0,Math.PI*1.12,Math.PI*1.9); g.stroke();
+    if(girl){ g.lineWidth=6; g.beginPath(); g.moveTo(104,40); g.lineTo(118,28); g.stroke(); g.beginPath(); g.moveTo(98,30); g.lineTo(108,16); g.stroke(); }
+    g.restore(); });
 }
-const wolf = makeWolf(); world.add(wolf);
+function browTex(col, w){ return decalTex(g=>{ g.strokeStyle=col; g.lineCap="round"; g.lineWidth=w; g.beginPath(); g.moveTo(14,80); g.quadraticCurveTo(64,40,114,70); g.stroke(); }); }
+const MOUTH_B = decalTex(g=>{ g.strokeStyle="#8a3a2a"; g.lineCap="round"; g.lineWidth=7; g.beginPath(); g.moveTo(30,50); g.quadraticCurveTo(64,84,98,50); g.stroke(); });
+const MOUTH_G = decalTex(g=>{ g.fillStyle="#8b2a26"; g.beginPath(); g.moveTo(22,40); g.quadraticCurveTo(64,46,106,40); g.quadraticCurveTo(100,108,64,110); g.quadraticCurveTo(28,108,22,40); g.fill();
+  g.fillStyle="#ffffff"; g.beginPath(); g.moveTo(28,42); g.quadraticCurveTo(64,48,100,42); g.lineTo(98,56); g.quadraticCurveTo(64,62,30,56); g.fill();
+  g.fillStyle="#e8706a"; g.beginPath(); g.ellipse(64,96,24,12,0,0,7); g.fill(); });
+const BLUSH = decalTex(g=>{ const r=g.createRadialGradient(64,64,4,64,64,60); r.addColorStop(0,"rgba(244,130,120,.75)"); r.addColorStop(1,"rgba(244,130,120,0)"); g.fillStyle=r; g.fillRect(0,0,128,128);
+  g.strokeStyle="rgba(230,100,95,.5)"; g.lineWidth=4; for(const x of [44,62,80]){ g.beginPath(); g.moveTo(x,74); g.lineTo(x+10,56); g.stroke(); } });
+const HEAD_A=.392, HEAD_B=.355, HEAD_C=.363;
+function decal(head, map, x, y, w, h){
+  const zz = HEAD_C*Math.sqrt(Math.max(0, 1-(x/HEAD_A)**2-(y/HEAD_B)**2));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshStandardMaterial({map, transparent:true, roughness:.45, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4}));
+  const n = new THREE.Vector3(x/HEAD_A**2, y/HEAD_B**2, zz/HEAD_C**2).normalize();
+  m.position.set(x,y,zz).addScaledVector(n,.006); m.lookAt(m.position.clone().add(n)); m.renderOrder=2; head.add(m); return m;
+}
+const EYE = { boy:[eyeTex("#4a2412","#a8643a",false,false), eyeTex("#4a2412","#a8643a",false,true)], girl:[eyeTex("#3d6b1e","#a6cf4a",true,false), eyeTex("#3d6b1e","#a6cf4a",true,true)] };
+const BROW = { boy: browTex("#4a2c1a",13), girl: browTex("#b8862e",8) };
+function avFace(head, girl){
+  head.add(mesh(G.sph(.37,32), AVM.skin, 0,0,0).sc(1.06,.96,.98));
+  for(const x of [-.37,.37]) head.add(mesh(G.sph(.062,10), AVM.skin, x,-.04,-.01).sc(.6,1,1));
+  const E = girl?EYE.girl:EYE.boy;
+  decal(head, E[0], -.135,-.02, .17,.2); decal(head, E[1], .135,-.02, .17,.2);
+  const b1=decal(head, BROW[girl?"girl":"boy"], -.14,.135, .14,.1), b2=decal(head, BROW[girl?"girl":"boy"], .14,.135, .14,.1); b2.scale.x=-1;
+  decal(head, BLUSH, -.225,-.11, .13,.13); decal(head, BLUSH, .225,-.11, .13,.13);
+  decal(head, girl?MOUTH_G:MOUTH_B, 0,-.165, girl?.12:.11, girl?.1:.08);
+  head.add(mesh(G.sph(.032,12), mat("#f2ae8c",{roughness:.6}), 0,-.085,.358,false).sc(1.1,.9,.8));
+}
+function avLegs(body, legs){
+  for(const x of [-.11,.11]){ const lg=new THREE.Group(); lg.position.set(x,.44,0);
+    lg.add(mesh(G.cyl(.098,.088,.3,12), AVM.denim, 0,-.15,0));
+    lg.add(mesh(G.cyl(.095,.095,.055,12), AVM.cuff, 0,-.3,0));
+    lg.add(mesh(G.sph(.1,12), AVM.boot, 0,-.355,.035).sc(1,.62,1.4));
+    lg.add(mesh(G.cyl(.1,.1,.03,12), AVM.sole, 0,-.405,.035).sc(1,1,1.38));
+    body.add(lg); legs.push(lg); }
+}
+function avArms(body, arms, sleeveMat, puffy){
+  for(const x of [-.27,.27]){ const am=new THREE.Group(); am.position.set(x,.8,0); am.rotation.z = x>0?.22:-.22;
+    if(puffy){ am.add(mesh(G.sph(.085,12), sleeveMat, 0,-.06,0).sc(1,1.05,.95)); am.add(mesh(G.cyl(.055,.05,.2,10), AVM.skin, 0,-.18,0)); }
+    else { am.add(mesh(G.cyl(.078,.07,.2,10), sleeveMat, 0,-.08,0)); am.add(mesh(G.cyl(.08,.08,.05,10), sleeveMat, 0,-.18,0)); am.add(mesh(G.cyl(.055,.05,.1,10), AVM.skin, 0,-.24,0)); }
+    am.add(mesh(G.sph(.075,12), AVM.glove, 0,-.32,0).sc(1,1.12,.95));
+    am.add(mesh(G.sph(.03,8), AVM.glove, x>0?-.05:.05,-.3,.04));
+    body.add(am); arms.push(am); }
+}
+function makeFarmer(kind){
+  const girl = kind==="girl", body = new THREE.Group(), legs=[], arms=[];
+  avLegs(body, legs);
+  body.add(mesh(G.cyl(.235,.255,.2,20), AVM.denim, 0,.52,0));
+  const top = girl?AVM.blouse:AVM.plaid;
+  body.add(mesh(G.cyl(.215,.24,.24,20), top, 0,.72,0));
+  body.add(mesh(G.sph(.225,20), top, 0,.83,0).sc(1.14,.42,.92));
+  body.add(mesh(G.cyl(.07,.075,.1,10), AVM.skin, 0,.9,0));
+  for(const x of [-1,1]){ const c=mesh(G.box(.11,.025,.07), top, x*.055,.885,.08); c.rotation.set(-.5,0,x*.55); body.add(c); }
+  const side = new THREE.MeshStandardMaterial({color:0xffffff}), dbl = m => { const c=m.clone(); c.side=THREE.DoubleSide; return c; };
+  if(girl){
+    const ap = dbl(AVM.apron), apD = dbl(AVM.apronD);
+    body.add(mesh(arcGeo(.232,.232,.25,-.62,1.24), ap, 0,.7,0));
+    body.add(mesh(arcGeo(.25,.31,.36,-1.25,2.5), ap, 0,.39,0));
+    body.add(mesh(arcGeo(.315,.315,.02,-1.25,2.5), apD, 0,.215,0));
+    body.add(mesh(arcGeo(.287,.3,.11,-.5,1.0), apD, 0,.37,0));
+    body.add(mesh(arcGeo(.237,.237,.07,-.3,.6), apD, 0,.66,0));
+    body.add(mesh(G.cyl(.25,.25,.045,20), AVM.apron, 0,.575,0));
+    for(const x of [-.1,.1]) body.add(mesh(G.box(.04,.035,.34), AVM.apron, x,.83,.0).rotateX(.15));
+    const bow=new THREE.Group(); bow.position.set(0,.575,-.255); bow.add(mesh(G.sph(.05,8),AVM.apron,-.05,0,0).sc(1.2,.7,.5)); bow.add(mesh(G.sph(.05,8),AVM.apron,.05,0,0).sc(1.2,.7,.5)); bow.add(mesh(G.box(.03,.12,.02),AVM.apron,-.03,-.08,0).rotateZ(.2)); bow.add(mesh(G.box(.03,.12,.02),AVM.apron,.03,-.08,0).rotateZ(-.2)); body.add(bow);
+    avArms(body, arms, AVM.blouse, true);
+  } else {
+    const dn = dbl(AVM.denim);
+    body.add(mesh(arcGeo(.24,.24,.26,-.68,1.36), dn, 0,.69,0));
+    body.add(mesh(arcGeo(.245,.245,.08,-.32,.64), dbl(mat("#355483")), 0,.7,0));
+    for(const x of [-.1,.1]){ body.add(mesh(G.box(.05,.04,.36), AVM.denim, x,.83,.0).rotateX(.15)); body.add(mesh(G.box(.05,.05,.02), AVM.gold, x,.79,.235)); }
+    body.add(mesh(G.cyl(.258,.258,.03,20), mat("#4a6ba0"), 0,.43,0));
+    avArms(body, arms, AVM.plaid, false);
+  }
+  const head = new THREE.Group(); head.position.y = 1.16; body.add(head);
+  avFace(head, girl);
+  if(girl){
+    const H = AVM.hairG, H2 = mat("#d9a332",{roughness:.5});
+    head.add(mesh(capGeo(.405, Math.PI*.49), H, 0,.0,-.03).sc(1.06,1,1.02).rotateX(-.66));
+    head.add(mesh(G.sph(.42,22), H, 0,-.28,-.15).sc(1.08,1.15,.62));
+    for(const x of [-.22,0,.22]) head.add(mesh(G.sph(.16,12), H2, x,-.74,-.17).sc(1,.7,.7));
+    for(const sx of [-1,1]){ const lk=new THREE.Group(); lk.position.set(sx*.34,.02,.02); lk.rotation.z = sx*.05; lk.add(mesh(G.sph(.12,16), H, 0,-.22,-.03).sc(.62,2.3,.62)); lk.add(mesh(G.sph(.09,14), H2, sx*.03,-.44,0).sc(.7,1.6,.7).rotateZ(sx*.25)); lk.add(mesh(G.sph(.07,12), H, sx*-.01,-.6,.07).sc(.9,1.3,.8).rotateZ(sx*-.3)); head.add(lk); }
+    for(let i=0;i<6;i++) head.add(mesh(G.sph(.052-i*.004,10), H2, .38,-.08-i*.08,.16).sc(1,1.1,1).rotateZ(i%2?.4:-.4));
+    head.add(mesh(G.sph(.03,8), AVM.bandana, .38,-.58,.16));
+    [[-.27,.17,.75,.13],[-.15,.215,.45,.14],[-.02,.235,.15,.14],[.12,.225,-.2,.14],[.24,.18,-.55,.13],[.32,.08,-.95,.1]].forEach(([x,y,r,s2])=>{ const zz=HEAD_C*Math.sqrt(Math.max(0,1-(x/HEAD_A)**2-(y/HEAD_B)**2))-.012; const b=mesh(G.sph(s2,14), H, x,y,zz); b.scale.set(.95,.8,.5); b.rotation.z=r; head.add(b); });
+    const bd = mesh(new THREE.TorusGeometry(.415,.028,8,32,Math.PI*1.04), AVM.bandana, 0,-.02,-.05); bd.rotation.set(-.3,0,-.02); head.add(bd);
+    const bow = new THREE.Group(); bow.position.set(.2,.36,.02); bow.rotation.set(-.2,0,-.45);
+    bow.add(mesh(G.sph(.1,12), AVM.bandana, -.1,.02,0).sc(1.25,.75,.45).rotateZ(.35)); bow.add(mesh(G.sph(.1,12), AVM.bandana, .1,.03,0).sc(1.25,.75,.45).rotateZ(-.35));
+    bow.add(mesh(G.sph(.045,10), AVM.bandana, 0,0,.01)); bow.add(mesh(G.box(.04,.14,.02), AVM.bandana, -.04,-.09,0).rotateZ(.3)); bow.add(mesh(G.box(.04,.14,.02), AVM.bandana, .05,-.09,0).rotateZ(-.3));
+    head.add(bow);
+    const bk = new THREE.Group(); bk.position.set(0,-.43,.04); bk.rotation.z = -.22;
+    bk.add(mesh(G.cyl(.13,.1,.14,16), AVM.wicker, 0,0,0)); bk.add(mesh(G.cyl(.135,.135,.025,16), mat("#8a5a24"), 0,.07,0));
+    bk.add(mesh(new THREE.TorusGeometry(.12,.013,6,16,Math.PI), AVM.wicker, 0,.08,0));
+    bk.add(mesh(G.cone(.032,.16,8), AVM.carrot, .05,.13,.02).rotateZ(-.45)); bk.add(mesh(G.cone(.03,.06,6), AVM.leaf, .1,.21,.02).rotateZ(-.45));
+    bk.add(mesh(G.sph(.048,12), AVM.tomato, -.045,.1,.03)); bk.add(mesh(G.sph(.055,8), AVM.leaf, 0,.11,-.05).sc(1.3,.6,1));
+    arms[1].add(bk);
+  } else {
+    const H = AVM.hairB, H2 = mat("#3d2414",{roughness:.55});
+    head.add(mesh(capGeo(.4, Math.PI*.49), H, 0,.0,-.035).sc(1.06,1,1.03).rotateX(-.57));
+    [[-.27,.17,.75,.11],[-.15,.22,.45,.12],[-.02,.24,.15,.12],[.11,.23,-.2,.12],[.23,.19,-.5,.11],[.31,.11,-.9,.09]].forEach(([x,y,r,s2],k)=>{ const zz=HEAD_C*Math.sqrt(Math.max(0,1-(x/HEAD_A)**2-(y/HEAD_B)**2))-.012; const b=mesh(G.sph(s2,12), k%2?H2:H, x,y,zz); b.scale.set(.9,.8,.5); b.rotation.z=r; head.add(b); });
+    for(const x of [-.355,.355]) head.add(mesh(G.sph(.07,10), H, x,.05,.05).sc(.45,1.2,.8));
+    const hat = new THREE.Group(); hat.position.set(0,.29,-.03); hat.rotation.x=-.14; hat.scale.setScalar(.9); head.add(hat);
+    hat.add(mesh(G.cyl(.62,.64,.035,40), AVM.straw, 0,0,0));
+    hat.add(mesh(new THREE.TorusGeometry(.63,.02,6,40), AVM.straw, 0,.01,0).rotateX(Math.PI/2));
+    hat.add(mesh(G.cyl(.3,.35,.25,28), AVM.straw, 0,.13,0));
+    hat.add(mesh(G.sph(.3,24), AVM.straw, 0,.25,0).sc(1,.38,1));
+    hat.add(mesh(G.cyl(.355,.355,.065,28), AVM.band, 0,.06,0));
+    hat.add(mesh(G.sph(.055,8), AVM.leaf, .31,.16,.12).sc(1.7,.45,.7).rotateZ(.7)); hat.add(mesh(G.sph(.045,8), AVM.leaf, .34,.12,.17).sc(1.6,.45,.7).rotateZ(-.2));
+    const hoe = new THREE.Group(); hoe.position.set(0,-.32,.02); hoe.rotation.z = .22;
+    hoe.add(mesh(G.cyl(.024,.024,1.15,8), AVM.wood, 0,.12,0));
+    hoe.add(mesh(G.box(.06,.06,.08), AVM.metal, 0,.68,.03)); hoe.add(mesh(G.box(.26,.03,.16), AVM.metal, -.05,.62,.14).rotateX(.55));
+    arms[0].add(hoe);
+  }
+  const tail = new THREE.Group(); body.add(tail);
+  return {body, head, tail, legs, arms, hip:.44, tagY: girl?1.85:2.05};
+}
+function setAvatar(kind){
+  kind = kind==="girl" ? "girl" : "boy";
+  if(wolf.userData.body) wolf.remove(wolf.userData.body);
+  const u = makeFarmer(kind); wolf.add(u.body); u.kind = kind; wolf.userData = u;
+  if(nameTag) nameTag.position.y = u.tagY;
+}
+
+const wolf = new THREE.Group(); world.add(wolf); let nameTag = null; setAvatar("boy");
 const wolfBlob = blob(world,0,0,1.1,1.1,.4);
 wolf.position.set(-1.2,0,-1.6);
-let wolfJump = 0, nameTag = null;
+let wolfJump = 0;
 const heart = mesh(G.sph(.12,10),"#ff5c8a",0,0,0,false); heart.visible=false; world.add(heart);
 const ring = new THREE.Mesh(new THREE.RingGeometry(.62,.72,40).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffe066,transparent:true,opacity:.9,depthWrite:false}));
 ring.position.y=.24; ring.visible=false; world.add(ring);
@@ -1285,7 +1430,7 @@ function moveWolf(dt){
   const u0 = wolf.userData;
   if(sitting){
     if(il>.3 && dt>0){ standUp(); }
-    else { wolf.position.y = sitting.h-.27; u0.legs.forEach(l=>l.rotation.x += (-1.45-l.rotation.x)*.25); u0.arms.forEach(a=>a.rotation.x += (-.3-a.rotation.x)*.2);
+    else { wolf.position.y = sitting.h-u0.hip; u0.legs.forEach(l=>l.rotation.x += (-1.45-l.rotation.x)*.25); u0.arms.forEach(a=>a.rotation.x += (-.3-a.rotation.x)*.2);
       u0.body.position.y=0; u0.body.rotation.z=0; u0.head.rotation.y = Math.sin(timeU.value*.6)*.25; u0.tail.rotation.y = Math.sin(timeU.value*3)*.3;
       wolfBlob.visible=false; regen(dt); return; }
   }
@@ -1577,7 +1722,7 @@ const GEN = [
   ["4-6", ()=>{ const st=ri(1,4), m=ri(2,3), a=[0,1,2,3].map(i=>st*m**i); return mkQ("4-6",`ตัวเลขถัดไปคืออะไร ${a.join(", ")}, …`, st*m**4, [st*m**4+st, a[3]+(a[3]-a[2]), st*m**4-m, st*m**3*2+1], `แต่ละตัวคูณด้วย ${m} จึงได้ ${a[3]} × ${m} = ${st*m**4}`); }],
   ["1-6", ()=>{ const S=["🍎","🍌","🍇","🥕","🌽","🐟","⭐","🌸"].sort(()=>Math.random()-.5), pats=[[0,1],[0,0,1],[0,1,1],[0,1,2],[0,1,2,1]], p=pick(pats), n=p.length*2+ri(0,p.length-1), seq=Array.from({length:n},(_,i)=>S[p[i%p.length]]);
       return mkQ("1-6",`แบบรูป ${seq.join(" ")} … รูปถัดไปคืออะไร`, S[p[n%p.length]], S.slice(0,4), `แบบรูปซ้ำเป็นชุด ${p.map(i=>S[i]).join(" ")} ตัวถัดไปจึงเป็น ${S[p[n%p.length]]}`); }],
-  ["1-3", ()=>{ const s0=ri(1,4), f=ri(2,6), b=ri(1,f-1); return mkQ("1-3",`น้องหมาป่าอยู่ช่องที่ ${s0} เดินหน้า ${f} ช่อง แล้วถอยหลัง ${b} ช่อง จะอยู่ช่องที่เท่าใด`, s0+f-b, [s0+f+b, s0+f, s0-b+f+1, f-b], `${s0} + ${f} − ${b} = ${s0+f-b}`); }],
+  ["1-3", ()=>{ const s0=ri(1,4), f=ri(2,6), b=ri(1,f-1); return mkQ("1-3",`ชาวสวนอยู่ช่องที่ ${s0} เดินหน้า ${f} ช่อง แล้วถอยหลัง ${b} ช่อง จะอยู่ช่องที่เท่าใด`, s0+f-b, [s0+f+b, s0+f, s0-b+f+1, f-b], `${s0} + ${f} − ${b} = ${s0+f-b}`); }],
   ["1-6", ()=>{ const n=ri(2,6), k=ri(2,5); return mkQ("1-6",`คำสั่ง "ทำซ้ำ ${n} ครั้ง: เดินหน้า ${k} ก้าว" ตัวละครเดินไปทั้งหมดกี่ก้าว`, n*k, [n+k, n*k+k, n*k-n, n*(k+1)], `เดิน ${k} ก้าว ซ้ำ ${n} ครั้ง = ${n} × ${k} = ${n*k} ก้าว`); }],
   ["4-6", ()=>{ const a=ri(1,9), b=ri(2,6), c=ri(2,3), d=ri(1,5), v=(a+b)*c-d;
       return mkQ("4-6",`กำหนด x = ${a}\nx = x + ${b}\nx = x × ${c}\nx = x − ${d}\nค่าสุดท้ายของ x คือเท่าใด`, v, [a+b*c-d, (a+b)*c, (a+b)*c+d, a*c+b-d], `x = ${a} → ${a+b} → ${(a+b)*c} → ${v}`); }],
@@ -1820,20 +1965,25 @@ async function login(name,cls,no){
   try{ const pa=JSON.parse(localStorage.getItem("farm:pending:"+player.id)||"[]"); if(pa.length) pendingAnswers.push(...pa); }catch(e){}
   state = migrate((remote && (!local || remote.updated>=local.updated)) ? remote : local);
   if(state.envT) ENV.t = state.envT;
-  try{ localStorage.setItem("farm:last",JSON.stringify({name,cls,no})); }catch(e){}
+  if(!avTouched && state.avatar) pickAv(state.avatar);
+  state.avatar = avChoice; setAvatar(state.avatar);
+  try{ localStorage.setItem("farm:last",JSON.stringify({name,cls,no,av:avChoice})); }catch(e){}
   closeM("mLogin"); buildDeck(); renderHud(); refreshPlots(); refreshDecor(); refreshFish(); refreshHouse(); refreshIslands();
   if(nameTag) wolf.remove(nameTag);
-  nameTag = textSprite(name,"rgba(255,250,240,.92)","#3b2716",320,96,42); nameTag.position.y=1.85; nameTag.scale.multiplyScalar(.85); wolf.add(nameTag);
+  nameTag = textSprite(name,"rgba(255,250,240,.92)","#3b2716",320,96,42); nameTag.position.y=wolf.userData.tagY; nameTag.scale.multiplyScalar(.85); wolf.add(nameTag);
   $("sync").textContent = CFG.API_URL ? "เชื่อม Sheet แล้ว" : "บันทึกในเครื่อง";
-  setTimeout(()=>toast(TOUCH ? "ใช้จอยซ้ายล่างพาน้องหมาป่าเดินไปที่แปลง แล้วกดปุ่มส้ม" : "เดินด้วย W A S D แล้วกด E ที่แปลงผัก"),500);
+  setTimeout(()=>toast(TOUCH ? "ใช้จอยซ้ายล่างพาตัวละครเดินไปที่แปลง แล้วกดปุ่มส้ม" : "เดินด้วย W A S D แล้วกด E ที่แปลงผัก"),500);
   if(new URLSearchParams(location.search).get("scene")==="house") setTimeout(enterHouse,300);
   if(state.total===0) setTimeout(()=>toast("เริ่มจากปลูกแครอท 2 เมล็ดที่มี แล้วไปตอบคำถามรับเมล็ดเพิ่มนะ"),3200);
   save();
 }
+let avChoice = "boy", avTouched = false;
+function pickAv(k){ avChoice = k==="girl"?"girl":"boy"; document.querySelectorAll("#avPick button,#setAv button").forEach(b=>b.classList.toggle("on", b.dataset.av===avChoice)); }
+document.querySelectorAll("#avPick button").forEach(b=>b.addEventListener("click",()=>{ avTouched=true; pickAv(b.dataset.av); }));
 $("fLogin").addEventListener("submit",e=>{ e.preventDefault();
   const name=$("iName").value.trim(), cls=$("iClass").value, no=$("iNo").value.trim();
   if(name&&cls&&no){ document.activeElement?.blur(); login(name,cls,no); } });
-try{ const last=JSON.parse(localStorage.getItem("farm:last")); if(last){ $("iName").value=last.name; $("iClass").value=last.cls; $("iNo").value=last.no; } }catch(e){}
+try{ const last=JSON.parse(localStorage.getItem("farm:last")); if(last){ $("iName").value=last.name; $("iClass").value=last.cls; $("iNo").value=last.no; if(last.av) pickAv(last.av); } }catch(e){}
 loadQuestions();
 if(document.fonts) document.fonts.ready.then(()=>{ const ns=textSprite("ตลาด","#ffd75a"); ns.position.copy(stallSign.position); ns.scale.copy(stallSign.scale); stall.remove(stallSign); stall.add(ns); });
 
@@ -2121,7 +2271,7 @@ $("slYes").addEventListener("click",()=>{ closeM("mSleep"); sfx("sleep");
     setTimeout(()=>toast("อรุณสวัสดิ์! พลังงานเต็มแล้ว ผักในแปลงก็โตขึ้นด้วย"),900);
   }, 1300); });
 
-/* ---------- น้องหมาป่าเล่าความรู้ ---------- */
+/* ---------- ตัวละครเล่าความรู้ ---------- */
 const FACTS = {
   farm:["พืชใช้แสงแดด น้ำ และแก๊สคาร์บอนไดออกไซด์สร้างอาหาร เรียกว่าการสังเคราะห์ด้วยแสง แล้วยังปล่อยออกซิเจนให้เราหายใจด้วยนะ",
     "ไส้เดือนช่วยพรวนดินให้ร่วนซุย รากพืชจึงได้อากาศและน้ำมากขึ้น ไส้เดือนคือเพื่อนของชาวสวนเลยล่ะ",
@@ -2215,7 +2365,7 @@ function petWolf(){ wolfJump=1; heart.visible=true; heart.userData.t=0; sfx("yip
 let sitting = null;
 function regen(dt){ if(!state || state.energy>=EMAX()) return; regen.acc=(regen.acc||0)+dt; if(regen.acc>2){ regen.acc=0; state.energy=Math.min(EMAX(),state.energy+1); renderHud(); if(state.energy%10===0) save(); } }
 function sitAt(x,z,rot,h){
-  goal=null; sitting={h}; wolf.position.set(x,h-.27,z); wolf.rotation.y=rot; lastLabel="";
+  goal=null; sitting={h}; wolf.position.set(x,h-wolf.userData.hip,z); wolf.rotation.y=rot; lastLabel="";
   toast("นั่งพักแล้ว พลังงานจะค่อย ๆ เพิ่มขึ้น · ขยับจอยเพื่อลุก"); tellStory(pick(STORIES));
 }
 function standUp(){ sitting=null; wolf.position.y=0; wolf.translateZ(.55); storyTimers.forEach(clearTimeout); storyTimers=[]; lastLabel=""; }
@@ -2440,6 +2590,7 @@ setWeather("clear", true);
 /* ---------- หน้าตั้งค่า ---------- */
 const QNAMES = {auto:"อัตโนมัติ (แนะนำ)", high:"สวยที่สุด", mid:"สมดุล", low:"ประหยัด (เครื่องรุ่นเก่า / เน็ตช้า)"};
 function openSettings(){
+  pickAv(state&&state.avatar || avChoice);
   $("qsRow").innerHTML = Object.entries(QNAMES).map(([k,n])=>`<button class="btn ${QUAL.mode===k?"big":""}" style="flex:none;padding:10px 12px" data-q="${k}">${n}</button>`).join("");
   $("qsRow").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ QUAL.mode=b.dataset.q; try{ localStorage.setItem("farm:quality",QUAL.mode); }catch(e){}
     applyQuality(QUAL.mode==="auto" ? detectTier() : {high:2,mid:1,low:0}[QUAL.mode]); openSettings(); toast("ปรับการแสดงผลเป็น "+QNAMES[QUAL.mode]); });
@@ -2448,6 +2599,7 @@ function openSettings(){
   openM("mSet");
 }
 $("cSet").addEventListener("click",openSettings);
+document.querySelectorAll("#setAv button").forEach(b=>b.addEventListener("click",()=>{ pickAv(b.dataset.av); if(state){ state.avatar=avChoice; setAvatar(avChoice); wolfJump=1; save(); try{ const l=JSON.parse(localStorage.getItem("farm:last")||"{}"); l.av=avChoice; localStorage.setItem("farm:last",JSON.stringify(l)); }catch(e){} toast(avChoice==="girl"?"เปลี่ยนเป็นชาวสวนผู้หญิงแล้ว":"เปลี่ยนเป็นชาวสวนผู้ชายแล้ว"); } }));
 
 /* ---------- วนลูป ---------- */
 const clock=new THREE.Clock(); let acc=0; const acc0=1;
@@ -2524,7 +2676,7 @@ function animate(now){
   if(steamT>0){ steamT-=dt; } steam.forEach(st=>{ st.userData.t=(st.userData.t+dt*.5)%1; const k=st.userData.t; st.position.set(-.65+Math.sin(k*9+st.id)*.06,1.3+k*.9,0); st.scale.setScalar(.6+k*1.4); st.material.opacity = steamT>0 ? (1-k)*.45 : 0; });
   renderer.render(inside?inScene:scene,camera);
 }
-window.__game = {wolf, get state(){ return state; }, onLand: (x,z)=>onLand(x,z)};
+window.__game = {wolf, get cam(){ return cam; }, camera, get state(){ return state; }, onLand: (x,z)=>onLand(x,z)};
 applyQuality(QUAL.tier);
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
 animate(0);
