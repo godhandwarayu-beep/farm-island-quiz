@@ -9,15 +9,9 @@
  * 3) คัดลอก URL เว็บแอป ไปวางใน config.js (API_URL)
  */
 
-const SH_Q = 'คำถาม', SH_P = 'ผู้เล่น', SH_A = 'บันทึกการตอบ';
+const SH_Q = 'คำถาม', SH_P = 'ผู้เล่น', SH_A = 'บันทึกการตอบ', SH_H = 'ช่วยบ้านเพื่อน';
 // ชีตฐานข้อมูลในโฟลเดอร์ "เกมปลูกผัก O-NET"
 const SS_ID = '1oA2DQum-LTykB-rPkJy27SOPa1m5FiEnCPQiZ4oyDVo';
-// ไฟล์เก็บบันทึกการตอบเก่า (แยกแผ่นงานรายเดือน) ในโฟลเดอร์เดียวกัน
-const ARCHIVE_ID = '1SQ_2Jx5THieW3sJrNuwMhb98WKr9hK5T4EqKpqvz3lM';
-const SH_S = 'สรุปรายคน';
-const LOG_KEEP = 2000;      // เก็บบันทึกการตอบล่าสุดไว้ในชีตหลักกี่แถว
-const LOG_SLACK = 500;      // เกินเท่านี้ค่อยย้ายรอบหนึ่ง (ไม่ต้องย้ายทุกครั้งที่ส่ง)
-const S_HEAD = ['รหัส-หมวด', 'รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'หมวด', 'ตอบถูก', 'ตอบทั้งหมด', 'ร้อยละถูก', 'ตอบล่าสุด'];
 const P_HEAD = ['รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'คะแนนฟาร์ม', 'เหรียญ', 'แครอททอง', 'ตอบถูก', 'ตอบทั้งหมด', 'ร้อยละถูก', 'เควสที่ผ่าน', 'ระดับบ้าน', 'พื้นที่ที่ซื้อ', 'อาหารที่ทำ', 'อัปเดตล่าสุด', 'ข้อมูลเกม (อย่าแก้)'];
 const STATE_COL = P_HEAD.length;
 function getSS() {
@@ -32,7 +26,7 @@ function setup() {
     q = ss.insertSheet(SH_Q);
     q.appendRow(['ระดับชั้น', 'หมวด', 'คำถาม', 'ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง', 'ข้อที่ถูก (ก/ข/ค/ง)', 'คำอธิบาย', 'ใช้งาน (TRUE/FALSE)']);
     const rows = DEFAULT_QUESTIONS.map(r => [r[0], r[1], r[2], r[3][0], r[3][1], r[3][2], r[3][3], 'กขคง'[r[4]], r[5], true]);
-    q.getRange('A:A').setNumberFormat('@'); textCols(q);
+    q.getRange('A:A').setNumberFormat('@');
     q.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
   }
   let p = ss.getSheetByName(SH_P);
@@ -46,7 +40,12 @@ function setup() {
     a = ss.insertSheet(SH_A);
     a.appendRow(['เวลา', 'รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'หมวด', 'คำถาม', 'ผล']);
   }
-  [q, p, a].forEach(s => { s.setFrozenRows(1); s.getRange(1, 1, 1, s.getLastColumn()).setFontWeight('bold').setBackground('#ffe7cc'); });
+  let h = ss.getSheetByName(SH_H);
+  if (!h) {
+    h = ss.insertSheet(SH_H);
+    h.appendRow(['เวลา', 'รหัสเจ้าของบ้าน', 'รหัสผู้ช่วย', 'ชื่อผู้ช่วย', 'ชั้นผู้ช่วย', 'ประเภท', 'รายละเอียด', 'รับแล้ว']);
+  }
+  [q, p, a, h].forEach(s => { s.setFrozenRows(1); s.getRange(1, 1, 1, s.getLastColumn()).setFontWeight('bold').setBackground('#ffe7cc'); });
   const def = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
   if (def && ss.getSheets().length > 1 && def.getLastRow() === 0) ss.deleteSheet(def);
 }
@@ -63,21 +62,33 @@ function doGet(e) {
     const qs = v.filter(r => r[2] && String(r[9]).toUpperCase() !== 'FALSE').map(r => {
       let ans = String(r[7]).trim();
       const idx = 'กขคง'.indexOf(ans) >= 0 ? 'กขคง'.indexOf(ans) : 'ABCD'.indexOf(ans.toUpperCase()) >= 0 ? 'ABCD'.indexOf(ans.toUpperCase()) : (Number(ans) - 1);
-      return [String(r[0]), String(r[1]), String(r[2]), [r[3], r[4], r[5], r[6]].map(cellText), idx, String(r[8] || '')];
+      return [String(r[0]), String(r[1]), String(r[2]), [r[3], r[4], r[5], r[6]].map(String), idx, String(r[8] || '')];
     }).filter(q => q[4] >= 0 && q[4] <= 3);
     return out({ ok: true, questions: qs });
   }
   if (act === 'load') {
     const row = findRow(ss.getSheetByName(SH_P), e.parameter.id);
-    if (!row) return out({ ok: true, state: null });
-    return out({ ok: true, state: ss.getSheetByName(SH_P).getRange(row, STATE_COL).getValue() || null });
+    const stVal = row ? (ss.getSheetByName(SH_P).getRange(row, STATE_COL).getValue() || null) : null;
+    const helps = [];
+    const h = ss.getSheetByName(SH_H);
+    if (h && h.getLastRow() >= 2 && e.parameter.id && e.parameter.peek !== '1') {
+      const hv = h.getDataRange().getValues();
+      for (let i = 1; i < hv.length; i++) {
+        if (String(hv[i][1]) === String(e.parameter.id) && hv[i][7] !== true && String(hv[i][7]).toUpperCase() !== 'TRUE') {
+          helps.push({ from: String(hv[i][3] || ''), cls: String(hv[i][4] || ''), type: String(hv[i][5] || ''), detail: String(hv[i][6] || '') });
+          h.getRange(i + 1, 8).setValue(true);
+        }
+      }
+    }
+    return out({ ok: true, state: stVal, helps });
   }
   if (act === 'board') {
     const v = ss.getSheetByName(SH_P).getDataRange().getValues().slice(1);
     const cls = e.parameter.cls;
-    const board = v.filter(r => !cls || r[2] === cls)
+    const limit = cls ? 15 : 40;
+    const board = v.filter(r => r[0] && (!cls || r[2] === cls))
       .map(r => ({ id: r[0], name: r[1], cls: r[2], no: r[3], score: Number(r[4]) || 0 }))
-      .sort((x, y) => y.score - x.score).slice(0, 15);
+      .sort((x, y) => y.score - x.score).slice(0, limit);
     return out({ ok: true, board });
   }
   return out({ ok: true, msg: 'เกาะฟาร์มลอยฟ้า API พร้อมใช้งาน' });
@@ -88,8 +99,19 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const d = JSON.parse(e.postData.contents);
-    if (d.action !== 'save' || !d.id) return out({ ok: false });
     const ss = getSS();
+    if (d.action === 'help' && d.targetId && d.fromId) {
+      let h = ss.getSheetByName(SH_H);
+      if (!h) {
+        h = ss.insertSheet(SH_H);
+        h.appendRow(['เวลา', 'รหัสเจ้าของบ้าน', 'รหัสผู้ช่วย', 'ชื่อผู้ช่วย', 'ชั้นผู้ช่วย', 'ประเภท', 'รายละเอียด', 'รับแล้ว']);
+        h.setFrozenRows(1);
+        h.getRange(1, 1, 1, 8).setFontWeight('bold').setBackground('#ffe7cc');
+      }
+      h.appendRow([new Date(), String(d.targetId), String(d.fromId), String(d.fromName || ''), String(d.fromCls || ''), String(d.helpType || 'gift'), String(d.detail || ''), false]);
+      return out({ ok: true });
+    }
+    if (d.action !== 'save' || !d.id) return out({ ok: false });
     const p = ss.getSheetByName(SH_P);
     const pct = d.total ? Math.round(d.correct / d.total * 100) : 0;
     const values = [d.id, d.name, d.cls, d.no, d.score || 0, d.coins || 0, d.golden || 0, d.correct || 0, d.total || 0, pct, d.quest || 0, d.house || 1, d.lands || 0, d.cooked || 0, new Date(), d.state];
@@ -97,83 +119,13 @@ function doPost(e) {
     if (row) p.getRange(row, 1, 1, values.length).setValues([values]);
     else p.appendRow(values);
     const ans = (d.answers || []).slice(0, 50).map(x => [new Date(), d.id, d.name, d.cls, d.no, x.cat, x.q, x.ok ? 'ถูก' : 'ผิด']);
-    if (ans.length) {
-      const a = ss.getSheetByName(SH_A);
-      a.getRange(a.getLastRow() + 1, 1, ans.length, ans[0].length).setValues(ans);
-      addToSummary(ss, ans);
-      if (a.getLastRow() - 1 > LOG_KEEP + LOG_SLACK) archiveLog();
-    }
+    if (ans.length) ss.getSheetByName(SH_A).getRange(ss.getSheetByName(SH_A).getLastRow() + 1, 1, ans.length, ans[0].length).setValues(ans);
     return out({ ok: true });
   } catch (err) {
     return out({ ok: false, error: String(err) });
   } finally {
     lock.releaseLock();
   }
-}
-
-
-/* ---------- สรุปรายคน: ตอบถูก/ทั้งหมด แยกตามหมวด ---------- */
-function catKey(c) { return String(c || '').replace(/\s*\(โจทย์สุ่ม\)\s*$/, '').trim() || 'อื่น ๆ'; }
-function summarySheet(ss) {
-  let s = ss.getSheetByName(SH_S);
-  if (!s) {
-    s = ss.insertSheet(SH_S); s.appendRow(S_HEAD); s.setFrozenRows(1);
-    s.getRange(1, 1, 1, S_HEAD.length).setFontWeight('bold').setBackground('#ffe7cc'); s.hideColumns(1);
-  }
-  return s;
-}
-// rows: [เวลา, id, ชื่อ, ชั้น, เลขที่, หมวด, คำถาม, ผล]
-function addToSummary(ss, rows) {
-  const s = summarySheet(ss), n = s.getLastRow() - 1;
-  const data = n > 0 ? s.getRange(2, 1, n, S_HEAD.length).getValues() : [];
-  const idx = {}; data.forEach((r, i) => { idx[r[0]] = i; });
-  const add = [];
-  rows.forEach(x => {
-    const cat = catKey(x[5]), key = x[1] + '|' + cat, ok = x[7] === 'ถูก' ? 1 : 0;
-    let r;
-    if (key in idx) r = idx[key] < data.length ? data[idx[key]] : add[idx[key] - data.length];
-    else { r = [key, x[1], x[2], x[3], x[4], cat, 0, 0, 0, '']; idx[key] = data.length + add.length; add.push(r); }
-    r[2] = x[2]; r[3] = x[3]; r[4] = x[4];
-    r[6] = Number(r[6]) + ok; r[7] = Number(r[7]) + 1; r[8] = Math.round(r[6] / r[7] * 100); r[9] = x[0];
-  });
-  if (data.length) s.getRange(2, 1, data.length, S_HEAD.length).setValues(data);
-  if (add.length) s.getRange(data.length + 2, 1, add.length, S_HEAD.length).setValues(add);
-}
-
-/* ---------- ย้ายบันทึกการตอบเก่าไปไฟล์คลัง (แผ่นงานรายเดือน) ---------- */
-function archiveLog() {
-  const ss = getSS(), a = ss.getSheetByName(SH_A), n = a.getLastRow() - 1;
-  if (n <= LOG_KEEP) { Logger.log('ยังไม่ต้องย้าย (มี ' + n + ' แถว)'); return 0; }
-  const cnt = n - LOG_KEEP, rows = a.getRange(2, 1, cnt, 8).getValues();
-  const arc = SpreadsheetApp.openById(ARCHIVE_ID), byMonth = {};
-  rows.forEach(r => {
-    const d = r[0] instanceof Date ? r[0] : new Date(r[0]);
-    const k = isNaN(d) ? 'ไม่ทราบวันที่' : Utilities.formatDate(d, 'Asia/Bangkok', 'MM') + '-' + (Number(Utilities.formatDate(d, 'Asia/Bangkok', 'yyyy')) + 543);
-    (byMonth[k] = byMonth[k] || []).push(r);
-  });
-  Object.keys(byMonth).forEach(k => {
-    let sh = arc.getSheetByName('เดือน ' + k);
-    if (!sh) { sh = arc.insertSheet('เดือน ' + k); sh.appendRow(['เวลา', 'รหัสผู้เล่น', 'ชื่อเล่น', 'ชั้น', 'เลขที่', 'หมวด', 'คำถาม', 'ผล']); sh.setFrozenRows(1); sh.getRange(1, 1, 1, 8).setFontWeight('bold').setBackground('#ffe7cc'); }
-    sh.getRange(sh.getLastRow() + 1, 1, byMonth[k].length, 8).setValues(byMonth[k]);
-  });
-  const def = arc.getSheetByName('Sheet1') || arc.getSheetByName('ชีต1') || arc.getSheetByName('แผ่นงาน1');
-  if (def && arc.getSheets().length > 1 && def.getLastRow() === 0) arc.deleteSheet(def);
-  a.deleteRows(2, cnt);
-  Logger.log('ย้ายบันทึกเก่าไปไฟล์คลัง ' + cnt + ' แถว');
-  return cnt;
-}
-
-/**
- * ทำครั้งเดียว: สร้างแผ่นงาน "สรุปรายคน" จากบันทึกการตอบที่มีอยู่ทั้งหมด แล้วย้ายบันทึกเก่าเข้าคลัง
- */
-function rebuildSummary() {
-  const ss = getSS(), old = ss.getSheetByName(SH_S);
-  if (old) ss.deleteSheet(old);
-  const a = ss.getSheetByName(SH_A), n = a.getLastRow() - 1;
-  summarySheet(ss);
-  if (n > 0) addToSummary(ss, a.getRange(2, 1, n, 8).getValues());
-  archiveLog();
-  Logger.log('สร้างสรุปรายคนจาก ' + Math.max(0, n) + ' แถว');
 }
 
 function findRow(sheet, id) {
@@ -187,38 +139,11 @@ function findRow(sheet, id) {
  * สำหรับครูที่เคยรัน setup ไปแล้ว: เลือกฟังก์ชันนี้แล้วกด "เรียกใช้" ครั้งเดียว
  * ระบบจะเพิ่มเฉพาะข้อที่ยังไม่มีในชีต ข้อเดิมที่ครูแก้ไขหรือปิดไว้จะไม่ถูกแตะต้อง
  */
-// ชีตชอบแปลง "1/2" เป็นวันที่ — ถ้าเจอวันที่ ให้แปลงกลับเป็นเศษส่วน (วัน/เดือน)
-function cellText(v) { return v instanceof Date ? v.getDate() + '/' + (v.getMonth() + 1) : String(v); }
-// ตั้งคอลัมน์ตัวเลือก/คำอธิบายเป็น "ข้อความธรรมดา" กันชีตแปลงเศษส่วนเป็นวันที่ หรือตัด 0/จุลภาคของตัวเลข
-function textCols(q) { q.getRange(1, 3, q.getMaxRows(), 7).setNumberFormat('@'); }
-/**
- * ซ่อมตัวเลือกที่ชีตแปลงเป็นวันที่/ตัวเลข ให้กลับเป็นข้อความตามคลังคำถามตั้งต้น (ทำครั้งเดียว)
- */
-function fixOptionCells() {
-  const q = getSS().getSheetByName(SH_Q);
-  const n = q.getLastRow() - 1; if (n < 1) return;
-  const v = q.getRange(2, 1, n, 9).getValues(), map = {};
-  DEFAULT_QUESTIONS.forEach(r => { map[r[2]] = r; });
-  textCols(q);
-  let c = 0;
-  v.forEach((r, i) => {
-    const d = map[String(r[2]).trim()];
-    for (let j = 0; j < 4; j++) {
-      const cell = r[3 + j], want = d ? String(d[3][j]) : null;
-      const mangled = cell instanceof Date || typeof cell === 'number' || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(cell));
-      if (want !== null && String(cell) !== want && (mangled || /^[\d.,\/\s]+$/.test(want))) { q.getRange(i + 2, 4 + j).setValue(want); c++; }
-      else if (want === null && cell instanceof Date) { q.getRange(i + 2, 4 + j).setValue(cellText(cell)); c++; }
-    }
-  });
-  Logger.log('ซ่อมตัวเลือก ' + c + ' ช่อง');
-}
-
 function addMissingQuestions() {
   const q = getSS().getSheetByName(SH_Q);
   if (!q) return setup();
   const have = new Set(q.getRange(2, 3, Math.max(1, q.getLastRow() - 1), 1).getValues().map(r => String(r[0]).trim()));
   const rows = DEFAULT_QUESTIONS.filter(r => !have.has(r[2])).map(r => [r[0], r[1], r[2], r[3][0], r[3][1], r[3][2], r[3][3], 'กขคง'[r[4]], r[5], true]);
-  textCols(q);
   if (rows.length) q.getRange(q.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
   Logger.log('เพิ่มคำถามใหม่ ' + rows.length + ' ข้อ');
 }

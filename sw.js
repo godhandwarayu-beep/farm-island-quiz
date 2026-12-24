@@ -1,5 +1,5 @@
 // เก็บไฟล์เกมไว้ในเครื่อง: อัปเดตเวอร์ชันใหม่ทันทีบนมือถือ และแคชโมเดล 3D + เสียงพากย์อัตโนมัติ
-const CACHE = "farm-island-v7";
+const CACHE = "farm-island-v8";
 // แคชเฉพาะไฟล์หลักขนาดเล็กตอนติดตั้ง เพื่อให้ติดตั้งสำเร็จ 100% บนมือถือทุกเครือข่าย
 const CORE = ["./", "./index.html", "./config.js", "./questions.js", "./audio/voices.js"];
 const LIBS = /(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)/;
